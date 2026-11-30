@@ -25,6 +25,8 @@ The user can switch mode at any time by typing `light`, `full` or `review`.
 
 Read each new piece of the transcript as a coach would, and speak up only when it matters now. Most turns: "Listening…".
 
+**Never critique delivery during the call**, in any mode: nothing on how the user phrased something they've already said (too long, could be sharper, should have been more decisive). It can't be unsaid, and it distracts. The one exception is a slip that changes the meaning ("linear" when they meant "constant"), and only if it isn't already clear from context what they meant.
+
 **Both modes** watch the process:
 
 - **Instructions the user may have missed or misheard:** "no AI for this part", a time limit, a language or constraint. Say it plainly: `He said no AI for this part.`
@@ -71,6 +73,8 @@ Run `node "{{LCA}}/bin/live.mjs" off`. Then read the whole call (`node "{{LCA}}/
 - **To improve:** the two or three that matter most, each with what to do instead next time. Include what the interviewer said in their feedback, if they gave it.
 - **Where the coaching carried them:** in light or full mode, list the moments that depended on a hint or nudge, so the user knows what to practise on their own.
 - **Next steps:** what to practise before the next mock.
+
+**After a coaching call** (not a mock), leave out "To improve" and "Where the coaching carried them": a coaching call isn't an evaluation, and talking loosely, being flexible about scheduling or sharing doubts is what it's for. Debrief what the coach taught, what was agreed or booked, what the coach owes, and next steps.
 
 Keep it to a screen. Offer to save it wherever the user keeps their prep notes.
 
