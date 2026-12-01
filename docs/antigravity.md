@@ -1,5 +1,7 @@
 # Use Live Call Assistant with Antigravity CLI
 
+For saved preferences and reference folders, use the [shared launcher](launcher.md). These commands let you start a specific skill directly.
+
 On Windows, start Wispr Flow meeting transcription and wait for speech. Install Node.js 18 or later and a recent [Antigravity CLI](https://antigravity.google/docs/cli/headless/). Sign in once by running `agy` in a terminal. Then, from the Live Call Assistant checkout, run one of these commands.
 
 ```powershell

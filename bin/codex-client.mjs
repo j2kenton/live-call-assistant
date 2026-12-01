@@ -1,29 +1,15 @@
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { callInstructions } from './call-skills.mjs';
-
-function codexCommand() {
-  const override = process.env.LCA_CODEX_BIN;
-  if (override) return override.endsWith('.js') || override.endsWith('.mjs') ? [process.execPath, override] : [override];
-  if (process.platform !== 'win32') return ['codex'];
-
-  // Windows npm installs a .cmd shim. Start its JS entry point without a shell.
-  for (const entry of (process.env.PATH || '').split(path.delimiter).filter(Boolean)) {
-    const folder = entry.replace(/^"|"$/g, '');
-    const exe = path.join(folder, 'codex.exe');
-    if (fs.existsSync(exe)) return [exe];
-    const launcher = path.join(folder, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
-    if (fs.existsSync(launcher)) return [process.execPath, launcher];
-  }
-  throw new Error('Codex CLI was not found on PATH. Install it or set LCA_CODEX_BIN to its executable.');
-}
+import { callInstructions, callNotesDir, coachStoriesDir } from './call-skills.mjs';
+import { requireProviderCommand } from './provider-command.mjs';
+import { readReferences, relevantReferences } from './reference-files.mjs';
 
 export class CodexClient {
   #child;
   #cwd;
   #threadId;
+  #coachStories;
+  #notes;
   #nextId = 0;
   #requests = new Map();
   #turn = null;
@@ -33,7 +19,7 @@ export class CodexClient {
 
   constructor(cwd) {
     this.#cwd = cwd;
-    const [command, ...prefix] = codexCommand();
+    const [command, ...prefix] = requireProviderCommand('codex');
     this.#child = spawn(command, [
       ...prefix, 'app-server', '--listen', 'stdio://', '--disable', 'hooks', '--disable', 'apps', '--disable', 'plugins',
     ], {
@@ -53,7 +39,11 @@ export class CodexClient {
 
   async start(selected) {
     const cwd = this.#cwd;
-    const developerInstructions = callInstructions(selected);
+    const storiesFolder = coachStoriesDir(selected);
+    const notesFolder = callNotesDir(selected);
+    if (storiesFolder) this.#coachStories = readReferences(storiesFolder);
+    if (notesFolder) this.#notes = readReferences(notesFolder);
+    const developerInstructions = callInstructions(selected, { coachStoryExcerpts: Boolean(this.#coachStories) });
     await this.#request('initialize', { clientInfo: { name: 'live_call_assistant', version: '0.1.0' } });
     this.#send({ method: 'initialized' });
     const { config } = await this.#request('config/read', { cwd, includeLayers: false });
@@ -74,7 +64,10 @@ export class CodexClient {
   }
 
   update(update) {
-    return this.#runTurn({ input: [], toolOutput: { name: 'live_call_update', output: JSON.stringify(update) } });
+    const output = { ...update };
+    if (this.#coachStories) output.stories = relevantReferences(this.#coachStories, update);
+    if (this.#notes) output.notes = relevantReferences(this.#notes, update);
+    return this.#runTurn({ input: [], toolOutput: { name: 'live_call_update', output: JSON.stringify(output) } });
   }
 
   async #runTurn(input) {

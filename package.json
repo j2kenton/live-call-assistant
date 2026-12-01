@@ -8,12 +8,17 @@
   "engines": {
     "node": ">=18"
   },
+  "bin": {
+    "live-call": "./bin/call.mjs"
+  },
   "scripts": {
+    "call": "node bin/call.mjs",
+    "setup": "node bin/call.mjs setup",
     "install-claude": "node bin/install.mjs",
     "call:codex": "node bin/codex.mjs",
     "call:antigravity": "node bin/antigravity.mjs",
     "check": "node bin/live.mjs check",
     "phone": "node bin/phone.mjs",
-    "test": "node test/run.mjs && node test/launchers.mjs"
+    "test": "node test/run.mjs && node test/launchers.mjs && node test/setup.mjs"
   }
 }

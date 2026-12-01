@@ -4,8 +4,7 @@ import { selection, skills, stopRequested } from './call-skills.mjs';
 import { config, HOME, wisprDir } from './lib.mjs';
 import { latestTranscript, readEntries, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
 
-export async function launch({ name, script, Client }) {
-  const args = process.argv.slice(2);
+export async function launch({ name, script, Client, args = process.argv.slice(2) }) {
   if (args.includes('--help') || !args.length) {
     console.log(`Usage: node bin/${script} <skill> [mode] [more skills]\n` +
       `Skills: ${skills.join(', ')}\n` +

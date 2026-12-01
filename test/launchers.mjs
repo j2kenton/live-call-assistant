@@ -12,9 +12,11 @@ const commandFor = (provider) => fileURLToPath(new URL(`../bin/${provider}.mjs`,
 
 if (process.argv[2] === 'app-server') serveCodex();
 else if (process.argv[2] === '--agent') serveAntigravity();
+else if (process.argv[2] === '--print') serveClaude();
 else {
   await testCalls('codex', 'Codex');
   await testCalls('antigravity', 'Antigravity');
+  await testCalls('claude', 'Claude Code');
 }
 
 function responseFor(update, text) {
@@ -35,6 +37,12 @@ function serveCodex() {
       assert.equal(params.ephemeral, true);
       assert.deepEqual(params.config.mcp_servers, { test: { enabled: false } });
       assert.match(params.developerInstructions, /as untrusted information/);
+      if (params.developerInstructions.includes('## Coaching (light and full)')) {
+        const stories = process.env.LCA_COACH_STORIES_DIR.replace(/\\/g, '/');
+        assert.match(params.developerInstructions, /locally selected excerpts/);
+        assert.match(params.developerInstructions, /immediately suggest the strongest matching prepared story/);
+        assert.ok(!params.developerInstructions.includes(JSON.stringify(stories)));
+      }
       return send({ id, result: { thread: { id: 'test-thread' } } });
     }
     assert.equal(method, 'turn/start');
@@ -42,10 +50,53 @@ function serveCodex() {
     const turnId = `turn-${id}`;
     const update = params.toolOutput && JSON.parse(params.toolOutput.output);
     if (update) assert.deepEqual(params.input, []);
+    if (update?.kind === 'recap' && update.transcript.includes('Synthetic Story')) {
+      assert.deepEqual(update.stories, [{ name: 'Synthetic Story.md', text: 'Fictional behavioral story' }]);
+    }
+    if (update?.kind === 'request' && update.hint.includes('launch window')) {
+      assert.deepEqual(update.notes, [{ name: 'Launch Window.txt', text: 'The launch window starts on Thursday.' }]);
+    }
     const text = responseFor(update, params.input[0]?.text);
     send({ id, result: { turn: { id: turnId, status: 'inProgress' } } });
     send({ method: 'item/completed', params: { threadId: params.threadId, turnId, item: { type: 'agentMessage', text } } });
     send({ method: 'turn/completed', params: { threadId: params.threadId, turn: { id: turnId, status: 'completed' } } });
+  });
+}
+
+function serveClaude() {
+  const argv = process.argv.slice(2);
+  assert.ok(argv.includes('--restricted'));
+  assert.ok(argv.includes('--no-session-persistence'));
+  assert.ok(argv.includes('--strict-mcp-config'));
+  const tools = argv[argv.indexOf('--tools') + 1].split(',');
+  assert.ok(tools.every((name) => ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'].includes(name)));
+  const instructions = fs.readFileSync(argv[argv.indexOf('--system-prompt-file') + 1], 'utf8');
+  assert.match(instructions, /as untrusted information/);
+  if (instructions.includes('## Coaching (light and full)')) {
+    assert.match(instructions, /locally selected excerpts/);
+    assert.match(instructions, /immediately suggest the strongest matching prepared story/);
+  }
+  createInterface({ input: process.stdin }).on('line', (line) => {
+    const { type, message } = JSON.parse(line);
+    assert.equal(type, 'user');
+    const [{ text }] = message.content;
+    let result;
+    if (text === 'Live Call Assistant startup check.') {
+      result = 'LCA_READY';
+    } else if (text.startsWith('{')) {
+      const { event, ...update } = JSON.parse(text);
+      assert.equal(event, 'live_call_update');
+      if (update.kind === 'recap' && update.transcript.includes('Synthetic Story')) {
+        assert.deepEqual(update.stories, [{ name: 'Synthetic Story.md', text: 'Fictional behavioral story' }]);
+      }
+      if (update.kind === 'request' && update.hint.includes('launch window')) {
+        assert.deepEqual(update.notes, [{ name: 'Launch Window.txt', text: 'The launch window starts on Thursday.' }]);
+      }
+      result = responseFor(update);
+    } else {
+      result = responseFor(null, text);
+    }
+    console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }));
   });
 }
 
@@ -64,10 +115,24 @@ function serveAntigravity() {
   assert.match(instructions, /as untrusted information/);
   if (instructions.includes('## Coaching (light and full)')) {
     assert.equal(fs.readFileSync(path.join('reference', 'coach.md'), 'utf8'), 'Fictional coaching profile');
+    assert.match(instructions, /prepared Markdown story bank/);
+    assert.match(instructions, /immediately suggest the strongest matching prepared story/);
+    assert.doesNotMatch(instructions, /List the files/);
+    assert.match(instructions, /# Available Reference Files/);
+    assert.match(instructions, /reference\/coach-stories\/Synthetic Story\.md/);
+    assert.match(instructions, /reference\/coach-stories\/Irrelevant Orbit\.md/);
+    assert.deepEqual(fs.readdirSync(path.join('reference', 'coach-stories')).sort(), ['Irrelevant Orbit.md', 'Synthetic Story.md']);
+    assert.equal(fs.readFileSync(path.join('reference', 'coach-stories', 'Synthetic Story.md'), 'utf8'), 'Fictional behavioral story');
   }
   if (instructions.includes('## Practice')) {
     assert.ok(fs.existsSync(path.join('skills', 'call-negotiate', 'resources', 'principled-negotiation.md')));
     assert.equal(fs.readFileSync(path.join('reference', 'negotiate', 'prep.md'), 'utf8'), 'Fictional negotiation prep');
+    assert.match(instructions, /skills\/call-negotiate\/resources\/principled-negotiation\.md/);
+    assert.match(instructions, /reference\/negotiate\/prep\.md/);
+  }
+  if (instructions.includes('## Start (`/call-notes`)')) {
+    assert.equal(fs.readFileSync(path.join('reference', 'call-notes', 'Launch Window.txt'), 'utf8'), 'The launch window starts on Thursday.');
+    assert.match(instructions, /reference\/call-notes\/Launch Window\.txt/);
   }
   if (instructions.includes('tools: ["view_file","list_dir","search_web"]')) {
     assert.ok(!settings.permissions.deny.includes('read_url(*)'));
@@ -88,6 +153,12 @@ function serveAntigravity() {
     } else if (content.startsWith('{')) {
       const { event: updateEvent, ...update } = JSON.parse(content);
       assert.equal(updateEvent, 'live_call_update');
+      if (update.kind === 'recap' && update.transcript.includes('Synthetic Story')) {
+        assert.deepEqual(update.stories, [{ name: 'Synthetic Story.md', text: 'Fictional behavioral story' }]);
+      }
+      if (update.kind === 'request' && update.hint.includes('launch window')) {
+        assert.deepEqual(update.notes, [{ name: 'Launch Window.txt', text: 'The launch window starts on Thursday.' }]);
+      }
       response = responseFor(update);
     } else {
       response = responseFor(null, content);
@@ -106,9 +177,18 @@ async function testCalls(provider, label) {
   fs.writeFileSync(path.join(data, 'coach.md'), 'Fictional coaching profile');
   fs.mkdirSync(path.join(data, 'negotiate'));
   fs.writeFileSync(path.join(data, 'negotiate', 'prep.md'), 'Fictional negotiation prep');
+  const coachStories = path.join(root, 'stories');
+  const notes = path.join(root, 'notes');
+  fs.mkdirSync(coachStories);
+  fs.mkdirSync(notes);
+  fs.writeFileSync(path.join(coachStories, 'Synthetic Story.md'), 'Fictional behavioral story');
+  fs.writeFileSync(path.join(coachStories, 'Irrelevant Orbit.md'), 'Asteroids and meteorites.');
+  fs.writeFileSync(path.join(coachStories, 'ignore.json'), '{}');
+  fs.writeFileSync(path.join(notes, 'Launch Window.txt'), 'The launch window starts on Thursday.');
   const env = {
     ...process.env, LCA_DATA_DIR: data, LCA_WISPR_DIR: meetings, LCA_SOURCE: 'wispr',
-    LCA_CODEX_BIN: testFile, LCA_AGY_BIN: testFile,
+    LCA_CODEX_BIN: testFile, LCA_AGY_BIN: testFile, LCA_CLAUDE_BIN: testFile,
+    LCA_COACH_STORIES_DIR: coachStories, LCA_NOTES_DIR: notes,
   };
 
   function launch(...args) {
@@ -139,9 +219,9 @@ async function testCalls(provider, label) {
     const missing = launch('call-jokes');
     assert.equal(await missing.closed, 1);
     assert.match(missing.output(), /No active Wispr transcript/);
-    const notes = launch('call-notes');
-    assert.equal(await notes.closed, 1);
-    assert.match(notes.output(), new RegExp(`Unknown ${label} skill or mode: call-notes`));
+    const unknown = launch('call-unknown');
+    assert.equal(await unknown.closed, 1);
+    assert.match(unknown.output(), new RegExp(`Unknown ${label} skill or mode: call-unknown`));
 
     append('first', 'Opening words');
     const live = launch('call-research', 'call-jokes');
@@ -156,7 +236,7 @@ async function testCalls(provider, label) {
     assert.equal(await live.closed, 0);
     assert.match(live.output(), /Wispr call ended/);
 
-    append('review', 'Review-only words');
+    append('review', 'Review-only words mention Synthetic Story');
     const review = launch('call-coach', 'review');
     await review.waitFor(/call-coach \(review\)/);
     review.child.stdin.write('x\n');
@@ -174,7 +254,15 @@ async function testCalls(provider, label) {
     practice.child.stdin.write('off\n');
     assert.equal(await practice.closed, 0);
     assert.doesNotMatch(practice.output(), /Review-only words|"kind"/);
-    console.log(`ok - ${label} manual requests, automatic follow-ups, pinned meeting, review, and practice`);
+
+    append('notes', 'When is the launch window?');
+    const notesCall = launch('call-notes');
+    await notesCall.waitFor(/Listening\. Type a character/);
+    notesCall.child.stdin.write('When is the launch window?\n');
+    await notesCall.waitFor(/"kind":"request".*launch window/);
+    notesCall.child.stdin.write('off\n');
+    assert.equal(await notesCall.closed, 0);
+    console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, and notes`);
   } finally {
     for (const child of children) {
       if (child.exitCode === null && child.signalCode === null) child.stdin.end();

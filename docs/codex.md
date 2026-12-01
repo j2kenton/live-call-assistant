@@ -1,5 +1,7 @@
 # Use Live Call Assistant with Codex
 
+For saved preferences and reference folders, use the [shared launcher](launcher.md). These commands let you start a specific skill directly.
+
 On Windows, start Wispr Flow meeting transcription and wait for some speech. In a terminal, open the Live Call Assistant checkout. You need Node.js 18 or later and a signed-in Codex CLI. Start a dedicated terminal session using one or more skills.
 
 ```powershell

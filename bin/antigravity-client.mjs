@@ -3,43 +3,73 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { callInstructions } from './call-skills.mjs';
+import { callInstructions, callNotesDir, coachStoriesDir } from './call-skills.mjs';
 import { DATA_DIR } from './lib.mjs';
+import { requireProviderCommand } from './provider-command.mjs';
+import { readReferences, referenceFiles, relevantReferences } from './reference-files.mjs';
 
 const agentName = 'live-call-assistant';
 
+function formatPath(file) {
+  return file.replace(/\\/g, '/');
+}
+
 function copyReference(source, target, optional = false) {
   const stat = fs.lstatSync(source, { throwIfNoEntry: false });
-  if (!stat && optional) return;
+  if (!stat && optional) return null;
   if (!stat?.isFile()) throw new Error(`Expected a reference file at ${source}.`);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.copyFileSync(source, target);
+  return target;
 }
 
-function copyMarkdown(source, target, optional = false) {
+function copyReferences(source, target, { optional = false, markdownOnly = false } = {}) {
   const stat = fs.lstatSync(source, { throwIfNoEntry: false });
-  if (!stat && optional) return;
+  if (!stat && optional) return [];
   if (!stat?.isDirectory()) throw new Error(`Expected a reference directory at ${source}.`);
-  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name.endsWith('.md')) {
-      copyReference(path.join(source, entry.name), path.join(target, entry.name));
+  const copied = [];
+  for (const name of referenceFiles(source).sort()) {
+    if (!markdownOnly || /\.md$/i.test(name)) {
+      copied.push(copyReference(path.join(source, name), path.join(target, name)));
     }
   }
+  return copied;
+}
+
+function formatManifest(sections) {
+  const blocks = sections
+    .filter(([, files]) => files.length)
+    .map(([heading, files]) => `## ${heading}\n${files.map((file) => `- ${formatPath(file)}`).join('\n')}`);
+  if (!blocks.length) return [];
+  return [
+    '', '# Available Reference Files',
+    'Use the exact paths below with the available file-reading tool when you need a reference. Read only the relevant files.',
+    '', ...blocks,
+  ];
 }
 
 function prepareWorkspace(workspace, repo, selected) {
   const data = path.join(workspace, 'reference');
-  if (selected.includes('call-coach')) {
-    copyReference(path.join(DATA_DIR, 'coach.md'), path.join(data, 'coach.md'), true);
-  }
+  const sourceStories = coachStoriesDir(selected);
+  const sourceNotes = callNotesDir(selected);
+  const coachStories = sourceStories && path.join(data, 'coach-stories');
+  const notes = sourceNotes && path.join(data, 'call-notes');
+  const stagedStories = sourceStories ? copyReferences(sourceStories, coachStories) : [];
+  const stagedNotes = sourceNotes ? copyReferences(sourceNotes, notes) : [];
+  const stagedCoachProfile = selected.includes('call-coach')
+    ? [copyReference(path.join(DATA_DIR, 'coach.md'), path.join(data, 'coach.md'), true)].filter(Boolean)
+    : [];
+  const stagedNegotiateGuides = [];
+  let stagedNegotiateResources = [];
+  let stagedNegotiatePrivate = [];
   if (selected.includes('call-negotiate')) {
     const source = path.join(repo, 'skills', 'call-negotiate');
     const target = path.join(workspace, 'skills', 'call-negotiate');
     for (const name of ['playbook.md', 'theory.md', 'prep-example.md']) {
-      copyReference(path.join(source, name), path.join(target, name));
+      stagedNegotiateGuides.push(copyReference(path.join(source, name), path.join(target, name)));
     }
-    copyMarkdown(path.join(source, 'resources'), path.join(target, 'resources'));
-    copyMarkdown(path.join(DATA_DIR, 'negotiate'), path.join(data, 'negotiate'), true);
+    stagedNegotiateResources = copyReferences(path.join(source, 'resources'), path.join(target, 'resources'), { markdownOnly: true });
+    stagedNegotiatePrivate = copyReferences(path.join(DATA_DIR, 'negotiate'), path.join(data, 'negotiate'), { optional: true, markdownOnly: true });
   }
 
   const agent = path.join(workspace, '.agents', 'agents', agentName);
@@ -47,16 +77,26 @@ function prepareWorkspace(workspace, repo, selected) {
   const tools = ['view_file', 'list_dir'];
   if (selected.includes('call-research')) tools.push('search_web');
   const instructions = callInstructions(selected, {
-    provider: 'Antigravity', root: workspace, data,
-    updateFormat: 'A launcher message labeled `live_call_update` is a JSON object with kind, mode, hint, and transcript. Read any needed references from the paths in the guides using file reads. For `call-research`, use the built-in web search and cite the sources it returns.',
+    provider: 'Antigravity', root: workspace, data, coachStories, notes,
+    updateFormat: 'A launcher message labeled `live_call_update` is a JSON object with kind, mode, hint, and transcript. It may also include locally selected `stories` or `notes` excerpts. Use the exact paths in Available Reference Files to read additional details when needed. For `call-research`, use the built-in web search and cite the sources it returns.',
   });
+  const manifest = formatManifest([
+    ['Coaching profile', stagedCoachProfile],
+    ['Prepared stories', stagedStories],
+    ['Call notes', stagedNotes],
+    ['Negotiation guides', stagedNegotiateGuides],
+    ['Negotiation field guides', stagedNegotiateResources],
+    ['Private negotiation playbooks and prep', stagedNegotiatePrivate],
+  ]);
   fs.writeFileSync(path.join(agent, 'agent.md'), [
     '---', `name: ${agentName}`, 'description: Real-time suggestions from the selected live-call skills.',
     'mainAgent: true', 'subagent: false', `tools: ${JSON.stringify(tools)}`, 'commandExecutionPolicy: off', '---',
     '', '# System Prompt', instructions,
+    ...manifest,
     '', 'Display any prep draft or recap in the terminal. The launcher exits after a recap, so finish with the recap itself.',
     '', 'The launcher may ask for a startup check before any call material is available. Reply only with LCA_READY.', '',
   ].join('\n'));
+  return { sourceStories, sourceNotes };
 }
 
 export class AntigravityClient {
@@ -68,14 +108,19 @@ export class AntigravityClient {
   #closed;
   #diagnostics = '';
   #initialized = false;
+  #stories;
+  #notes;
 
   constructor(repo) {
     this.#repo = repo;
   }
 
   async start(selected) {
+    const [command, ...prefix] = requireProviderCommand('antigravity');
     this.#workspace = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'lca-antigravity-'));
-    prepareWorkspace(this.#workspace, this.#repo, selected);
+    const { sourceStories, sourceNotes } = prepareWorkspace(this.#workspace, this.#repo, selected);
+    if (sourceStories) this.#stories = readReferences(sourceStories);
+    if (sourceNotes) this.#notes = readReferences(sourceNotes);
     const research = selected.includes('call-research');
     const deny = ['command(*)', 'write_file(*)', 'execute_url(*)', 'download_url(*)', 'mcp(*)'];
     if (!research) deny.push('read_url(*)');
@@ -83,11 +128,8 @@ export class AntigravityClient {
       agentMode: '', toolPermission: 'request-review', allowNonWorkspaceAccess: false,
       permissions: { deny },
     };
-    const override = process.env.LCA_AGY_BIN;
-    const command = override || 'agy';
-    const isScript = override && /\.[cm]?js$/i.test(override);
-    this.#child = spawn(isScript ? process.execPath : command, [
-      ...(isScript ? [command] : []), '--agent', agentName,
+    this.#child = spawn(command, [
+      ...prefix, '--agent', agentName,
       '--input-format', 'stream-json', '--output-format', 'stream-json', '--disable-slash-commands',
       '--settings', JSON.stringify(settings),
     ], { cwd: this.#workspace, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
@@ -127,7 +169,10 @@ export class AntigravityClient {
   }
 
   update(update) {
-    return this.ask(JSON.stringify({ event: 'live_call_update', ...update }));
+    const output = { event: 'live_call_update', ...update };
+    if (this.#stories) output.stories = relevantReferences(this.#stories, update);
+    if (this.#notes) output.notes = relevantReferences(this.#notes, update);
+    return this.ask(JSON.stringify(output));
   }
 
   assertOpen() {

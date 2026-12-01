@@ -6,13 +6,11 @@ On a call, type one character and press Enter when you want help. The assistant 
 
 ## Choose your setup
 
-**Codex CLI on Windows.** With Node.js and Codex CLI installed, sign in to Codex and start a Wispr Flow meeting. From this checkout, run `node bin/codex.mjs call-coach`. You can also run `call-negotiate`, `call-research`, or `call-jokes`. See the [Codex guide](docs/codex.md) for modes and combined skills.
+**One launcher for Windows.** Install Node.js and sign in to Claude Code, Codex CLI, or Antigravity CLI. From this checkout, run `npm run call` to choose an assistant, a workflow, and an optional folder of notes or stories. After that, start a Wispr meeting and run the same command. Use `npm run setup` whenever you want to change your saved defaults. See the [launcher guide](docs/launcher.md) for switching assistants or modes.
 
-**Antigravity CLI on Windows.** With Node.js and `agy` installed, sign in to Antigravity and start a Wispr Flow meeting. From this checkout, run `node bin/antigravity.mjs call-coach`. The [Antigravity guide](docs/antigravity.md) covers the same four skills and their modes.
+**Claude Code commands or Android.** Follow the [Claude Code install steps](#install) for slash commands or the [phone setup](docs/phone.md) for Android calls.
 
-**Claude Code.** Follow the [Claude Code install steps](#install) for all five skills below, including `call-notes`. For Android, see the [phone setup](docs/phone.md).
-
-In the Codex and Antigravity launchers, wait for `Listening`, type a character and press Enter for help, and type `off` to finish.
+In quiet review, type `off` to finish and get a debrief. In live mode, type a character and press Enter for help.
 
 ## Skills
 
