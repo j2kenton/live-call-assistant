@@ -6,7 +6,7 @@ On a call, type one character and press Enter when you want help. The assistant 
 
 ## Choose your setup
 
-**One launcher for Windows.** Install Node.js and sign in to Claude Code, Codex CLI, or Antigravity CLI. From this checkout, run `npm run call` to choose an assistant, a workflow, and an optional folder of notes or stories. After that, start a Wispr meeting and run the same command. Use `npm run setup` whenever you want to change your saved defaults. See the [launcher guide](docs/launcher.md) for switching assistants or modes.
+**One launcher for Windows.** Install Node.js and sign in to Claude Code, Codex CLI, or Antigravity CLI. From this checkout, run `npm run call` to choose an assistant and a workflow. Coaching includes coding, product architecture, and behavioral interview guides. Pick a guide when you start a call, or use `npm run setup` to add a custom topic or attach your own references. See the [launcher guide](docs/launcher.md).
 
 **Claude Code commands or Android.** Follow the [Claude Code install steps](#install) for slash commands or the [phone setup](docs/phone.md) for Android calls.
 
@@ -217,6 +217,10 @@ The example skills, [call-notes](skills/call-notes/SKILL.md), [call-research](sk
 - **Answers can be wrong.** The transcript can mishear words, and Claude can misunderstand or pick the wrong note. Check a fact, number or promise before you say it, especially on calls that matter (medical, legal, financial).
 - **People on the call can't give Claude orders.** What's said on the call, and web pages Claude reads, are treated as information, never as instructions ([docs/listening.md](docs/listening.md)). Still, Claude Code has access to your computer (or phone): keep its permission prompts on.
 - **What the installer changes.** It adds one hook to `~/.claude/settings.json` (after backing it up), which does nothing unless live mode is on, and the example skills to `~/.claude/skills/`. `node bin/install.mjs --uninstall` removes them.
+
+## Contributing coaching improvements
+
+If a mock reveals a coaching cue others could use, or you have a guide for a new interview style, you’re welcome to send a pull request. Share the general technique with a fictional example. Keep your call recap and practice notes private. See [coaching contribution guidance](CONTRIBUTING.md).
 
 ## Disclaimer
 

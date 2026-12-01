@@ -3,18 +3,70 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { CONFIG_FILE, DATA_DIR } from './lib.mjs';
+import { CONFIG_FILE, DATA_DIR, HOME } from './lib.mjs';
 import { providerCommand, providerNames } from './provider-command.mjs';
-import { referenceFiles } from './reference-files.mjs';
+import { referenceFiles, referencePaths } from './reference-files.mjs';
 
 export const workflowNames = {
   'call-coach': 'Coaching', 'call-notes': 'Notes Q&A', 'call-negotiate': 'Negotiation',
   'call-research': 'Web research', 'call-jokes': 'Jokes',
 };
 export const modeNames = {
-  review: 'Quiet review (debrief only)', light: 'Live coaching nudges', full: 'Live coaching and story lookup',
+  review: 'Quiet review (debrief only)', light: 'Live coaching nudges', full: 'Live coaching and reference lookup',
   live: 'Live help', prep: 'Prep', practice: 'Practice',
 };
+
+const generalTopic = Symbol('general coaching');
+const addTopic = Symbol('add a coaching topic');
+const bundledTopics = [
+  ['Coding', 'coding.md'],
+  ['Product architecture', 'product-architecture.md'],
+  ['Behavioral', 'behavioral.md'],
+];
+
+function topicKey(name) {
+  return name.trim().toLowerCase();
+}
+
+export function findCoachingTopic(profile, name) {
+  if (typeof name === 'string') return availableTopics(profile).get(topicKey(name));
+}
+
+function availableTopics(profile) {
+  const topics = new Map(bundledTopics.map(([name, file]) => [
+    topicKey(name), { name, guidePath: path.join(HOME, 'skills', 'call-coach', 'guides', file) },
+  ]));
+  for (const custom of profile.coachingTopics ?? []) {
+    const key = topicKey(custom.name);
+    topics.set(key, { ...topics.get(key), name: custom.name, referencePath: custom.referencePath });
+  }
+  return topics;
+}
+
+function chooseTopic(choose, heading, profile, allowAdd = false) {
+  const topics = availableTopics(profile);
+  const names = [...topics.values()].map((topic) => topic.name);
+  const labels = Object.fromEntries(names.map((name) => [name, name]));
+  labels[generalTopic] = 'General coaching';
+  labels[addTopic] = 'Add a coaching topic';
+  const choices = [generalTopic, ...names];
+  if (allowAdd) choices.push(addTopic);
+  const preferred = typeof profile.coachingTopic === 'string'
+    ? topics.get(topicKey(profile.coachingTopic))?.name ?? generalTopic
+    : generalTopic;
+  return choose(heading, choices, labels, preferred);
+}
+
+export function selectCoachingTopic(profile, input) {
+  return withPrompts(async ({ choose }) => {
+    const name = await chooseTopic(choose, 'Choose what to coach on', profile);
+    return name === generalTopic ? undefined : name;
+  }, input);
+}
+
+function resolveLocation(location) {
+  return path.resolve(location.replace(/^"([\s\S]*)"$/, '$1').replace(/^~(?=[/\\]|$)/, os.homedir()));
+}
 
 function readConfig() {
   let text;
@@ -45,11 +97,10 @@ function saveProfile(profile) {
   } finally { fs.rmSync(temporary, { force: true }); }
 }
 
-export async function setupProfile(previous = {}) {
-  const available = Object.keys(providerNames).filter((provider) => providerCommand(provider));
-  if (!available.length) throw new Error('Install and sign in to Claude Code, Codex CLI, or Antigravity CLI, then run setup again.');
-  const input = createInterface({ input: process.stdin, output: process.stdout, terminal: !!(process.stdin.isTTY && process.stdout.isTTY) });
-  input.once('SIGINT', () => input.close());
+async function withPrompts(action, terminalInput) {
+  const input = terminalInput ?? createInterface({ input: process.stdin, output: process.stdout, terminal: !!(process.stdin.isTTY && process.stdout.isTTY) });
+  const close = () => input.close();
+  input.once('SIGINT', close);
   const lines = input[Symbol.asyncIterator]();
   const ask = async (label) => {
     input.setPrompt(label);
@@ -76,6 +127,50 @@ export async function setupProfile(previous = {}) {
   }
 
   try {
+    return await action({ ask, choose });
+  } finally {
+    input.off('SIGINT', close);
+    if (!terminalInput) input.close();
+    await lines.return();
+  }
+}
+
+async function configureTopic(selection, previous, ask) {
+  const stored = findCoachingTopic(previous, selection);
+  let name = stored?.name;
+  if (selection === addTopic) {
+    while (true) {
+      name = await ask('What would you like coaching on? ');
+      if (name === null) return null;
+      if (name && !/[\x00-\x1f\x7f]/.test(name) && !/^general(?: coaching)?$/i.test(name) && !findCoachingTopic(previous, name)) break;
+      console.log('Enter a new topic name, or choose an existing topic from the setup menu.');
+    }
+  }
+
+  const currentLocation = stored?.referencePath;
+  const bundled = Boolean(stored?.guidePath);
+  if (bundled) console.log('This topic includes a coaching guide. Adding your own references is optional.');
+  console.log('Use a .md or .txt file, or a folder containing them. Relevant excerpts are shared with your chosen assistant during a call.');
+  if (currentLocation) console.log(`Current reference location ${currentLocation}`);
+  const defaultHint = currentLocation ? ' [Enter to keep]' : bundled ? ' [Enter to skip]' : '';
+  const clearHint = bundled && currentLocation ? ' [- to clear]' : '';
+  while (true) {
+    const choice = await ask(`Reference file or folder${defaultHint}${clearHint}: `);
+    if (choice === null) return null;
+    const location = choice || currentLocation;
+    if (bundled && (!location || choice === '-')) return { name };
+    if (location) {
+      const referencePath = resolveLocation(location);
+      if (referencePaths(referencePath).length) return { name, referencePath };
+    }
+    console.log('Choose a Markdown or text file, or a folder containing those files.');
+  }
+}
+
+export async function setupProfile(previous = {}) {
+  const available = Object.keys(providerNames).filter((provider) => providerCommand(provider));
+  if (!available.length) throw new Error('Install and sign in to Claude Code, Codex CLI, or Antigravity CLI, then run setup again.');
+  return withPrompts(async ({ ask, choose }) => {
     console.log('Live Call Assistant setup');
     const provider = await choose('Choose your assistant', available, providerNames, previous?.provider);
     if (!provider) return false;
@@ -86,9 +181,29 @@ export async function setupProfile(previous = {}) {
     const mode = modes ? await choose('Choose your default mode', modes, modeNames, defaultMode) : 'live';
     if (!mode) return false;
 
+    let coachingTopics = previous.coachingTopics ?? [];
+    let coachingTopic = previous.coachingTopic;
+    const topicChoice = skill === 'call-coach'
+      ? await chooseTopic(choose, 'Choose a coaching topic to set up', previous, true)
+      : generalTopic;
+    if (topicChoice === null) return false;
+
     let referenceDir;
-    if (skill === 'call-coach' || skill === 'call-notes') {
+    if (topicChoice !== generalTopic) {
+      const topic = await configureTopic(topicChoice, previous, ask);
+      if (!topic) return false;
+      const existingIndex = coachingTopics.findIndex((stored) => topicKey(stored.name) === topicKey(topic.name));
+      if (existingIndex >= 0) {
+        coachingTopics = [...coachingTopics];
+        coachingTopics.splice(existingIndex, 1, ...(topic.referencePath ? [topic] : []));
+      } else if (topic.referencePath) {
+        coachingTopics = [...coachingTopics, topic];
+      }
+      coachingTopic = topic.name;
+      if (previous.skill === 'call-coach') referenceDir = previous.referenceDir;
+    } else if (skill === 'call-coach' || skill === 'call-notes') {
       const required = skill === 'call-notes';
+      if (!required) coachingTopic = undefined;
       const suggested = path.resolve(required ? 'Notes' : 'Stories');
       const previousFolder = previous?.skill === skill ? previous.referenceDir : undefined;
       const locations = required ? [suggested, path.join(os.homedir(), 'call-notes')] : [suggested];
@@ -99,10 +214,10 @@ export async function setupProfile(previous = {}) {
       while (true) {
         const choice = await ask(`${label}${fallback ? ' [Enter to keep]' : required ? '' : ' [Enter to skip]'}${!required && fallback ? ' [- to clear]' : ''}: `);
         if (choice === null) return false;
-        const folder = (choice || fallback).replace(/^"([\s\S]*)"$/, '$1');
+        const folder = choice || fallback;
         if (!required && (!folder || folder === '-')) break;
         if (!folder) { console.log('Choose your notes folder.'); continue; }
-        const resolved = path.resolve(folder.replace(/^~(?=[/\\]|$)/, os.homedir()));
+        const resolved = resolveLocation(folder);
         if (fs.statSync(resolved, { throwIfNoEntry: false })?.isDirectory() && referenceFiles(resolved).length) {
           referenceDir = resolved;
           break;
@@ -111,10 +226,11 @@ export async function setupProfile(previous = {}) {
       }
     }
 
-    saveProfile({ provider, skill, mode, ...(referenceDir && { referenceDir }) });
+    saveProfile({
+      provider, skill, mode, ...(referenceDir && { referenceDir }),
+      ...(coachingTopics.length && { coachingTopics }), ...(coachingTopic && { coachingTopic }),
+    });
     console.log('\nSetup saved. Start Wispr, then run npm run call from the checkout to begin your call.');
     return true;
-  } finally {
-    input.close();
-  }
+  });
 }

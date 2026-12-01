@@ -48,7 +48,7 @@ function formatManifest(sections) {
   ];
 }
 
-function prepareWorkspace(workspace, repo, selected) {
+function prepareWorkspace(workspace, repo, selected, coachingGuide) {
   const data = path.join(workspace, 'reference');
   const sourceStories = coachStoriesDir(selected);
   const sourceNotes = callNotesDir(selected);
@@ -77,7 +77,7 @@ function prepareWorkspace(workspace, repo, selected) {
   const tools = ['view_file', 'list_dir'];
   if (selected.includes('call-research')) tools.push('search_web');
   const instructions = callInstructions(selected, {
-    provider: 'Antigravity', root: workspace, data, coachStories, notes,
+    provider: 'Antigravity', root: workspace, data, coachStories, coachingGuide, notes,
     updateFormat: 'A launcher message labeled `live_call_update` is a JSON object with kind, mode, hint, and transcript. It may also include locally selected `stories` or `notes` excerpts. Use the exact paths in Available Reference Files to read additional details when needed. For `call-research`, use the built-in web search and cite the sources it returns.',
   });
   const manifest = formatManifest([
@@ -115,10 +115,10 @@ export class AntigravityClient {
     this.#repo = repo;
   }
 
-  async start(selected) {
+  async start(selected, { coachingGuide } = {}) {
     const [command, ...prefix] = requireProviderCommand('antigravity');
     this.#workspace = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'lca-antigravity-'));
-    const { sourceStories, sourceNotes } = prepareWorkspace(this.#workspace, this.#repo, selected);
+    const { sourceStories, sourceNotes } = prepareWorkspace(this.#workspace, this.#repo, selected, coachingGuide);
     if (sourceStories) this.#stories = readReferences(sourceStories);
     if (sourceNotes) this.#notes = readReferences(sourceNotes);
     const research = selected.includes('call-research');

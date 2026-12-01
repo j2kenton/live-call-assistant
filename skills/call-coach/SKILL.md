@@ -76,6 +76,12 @@ Run `node "{{LCA}}/bin/live.mjs" off`. Then read the whole call (`node "{{LCA}}/
 
 **After a coaching call** (not a mock), leave out "To improve" and "Where the coaching carried them": a coaching call isn't an evaluation, and talking loosely, being flexible about scheduling or sharing doubts is what it's for. Debrief what the coach taught, what was agreed or booked, what the coach owes, and next steps.
 
-Keep it to a screen. Offer to save it wherever the user keeps their prep notes.
+Keep it to a screen. If the call produced a lesson worth keeping for future practice, end with a brief **Suggested updates** section. Offer a specific edit and its destination.
+
+- **Private topic notes.** Put personal practice cues and coaching preferences in the selected topic's private reference. For a general coaching session, suggest the private profile for feedback that has come up more than once.
+- **Private story bank.** Put a verified correction or new detail about a personal example in the existing story. Name the source file when it is known. Ask where the notes are kept if the destination is unclear.
+- **Possible public contribution.** Offer this only when there is a clear improvement to a general coaching guide or a useful new interview style. Describe the technique in fresh language and illustrate it with a fictional example. Keep the recap, quotes, personal details, real interview questions, and private materials out of the contribution.
+
+Keep the debrief read-only. When the user asks to apply a follow-up, use an editing session with access to its destination.
 
 If the user later pastes other feedback (from the interviewer, a coach or another AI), merge it into the debrief: what it adds, and what came up again. Written summaries are often AI-generated, so check each point against the transcript first. Where they disagree, what was said on the call wins. Don't take on action items or advice that nobody said on the call, and read advice in the sense it was meant (an invitation to keep in touch isn't interview technique). Offer to add a point to the profile, under "What past feedback said to work on", only if it has really come up more than once.

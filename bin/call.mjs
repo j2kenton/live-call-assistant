@@ -1,13 +1,14 @@
 #!/usr/bin/env node
+import { createInterface } from 'node:readline';
 import { AntigravityClient } from './antigravity-client.mjs';
 import { ClaudeClient } from './claude-client.mjs';
 import { CodexClient } from './codex-client.mjs';
 import { launch } from './call-session.mjs';
 import { callNotesDir, coachStoriesDir, selection } from './call-skills.mjs';
-import { modeNames, savedProfile, setupProfile, workflowNames } from './call-profile.mjs';
+import { findCoachingTopic, modeNames, savedProfile, selectCoachingTopic, setupProfile, workflowNames } from './call-profile.mjs';
 import { config, wisprDir } from './lib.mjs';
 import { providerNames, requireProviderCommand } from './provider-command.mjs';
-import { referenceFiles } from './reference-files.mjs';
+import { referenceFiles, referencePaths } from './reference-files.mjs';
 import { latestTranscript, transcriptFinished } from './transcript-data.mjs';
 
 const clients = { claude: ClaudeClient, codex: CodexClient, antigravity: AntigravityClient };
@@ -27,6 +28,7 @@ async function main() {
     console.log('node bin/call.mjs check                 Check the setup and Wispr without opening a session');
     console.log('node bin/call.mjs --assistant codex     Switch assistant for this call');
     console.log('node bin/call.mjs --mode full           Switch mode for this call');
+    console.log('node bin/call.mjs --topic "My topic"    Choose a coaching topic (built-in, custom, or general)');
     return;
   }
   const setup = args[0] === 'setup';
@@ -35,7 +37,7 @@ async function main() {
   for (let i = setup || check ? 1 : 0; i < args.length; i += 2) {
     const key = args[i];
     const value = args[i + 1];
-    if (setup || !['--assistant', '--mode'].includes(key) || !value || value.startsWith('--') || overrides[key]) {
+    if (setup || !['--assistant', '--mode', '--topic'].includes(key) || !value || value.startsWith('--') || overrides[key]) {
       throw new Error(`Invalid option ${key}. Run node bin/call.mjs --help.`);
     }
     overrides[key] = value;
@@ -43,7 +45,7 @@ async function main() {
 
   const saved = savedProfile();
   if (setup || (!saved && !check)) {
-    if (!await setupProfile(saved)) console.log('Setup cancelled.');
+    if (!await setupProfile(saved ?? undefined)) console.log('Setup cancelled.');
     return;
   }
   if (!saved) throw new Error('Run node bin/call.mjs setup first.');
@@ -56,7 +58,44 @@ async function main() {
   const requestedMode = overrides['--mode'] ?? saved.mode;
   if (!Object.hasOwn(modeNames, requestedMode)) throw new Error('The selected mode is invalid. See --help or run setup again.');
   const { mode, selected } = selection([saved.skill, requestedMode], providerNames[provider]);
-  if (typeof saved.referenceDir === 'string' && saved.referenceDir) {
+
+  const requestedTopic = overrides['--topic'];
+  if (requestedTopic && saved.skill !== 'call-coach') throw new Error('--topic requires the Coaching workflow. Choose it in setup.');
+  const start = (coachingTopic, terminalInput) => startCall({ saved, provider, mode, selected, check, coachingTopic, terminalInput });
+  let coachingTopic;
+  if (saved.skill === 'call-coach') {
+    if (requestedTopic) {
+      if (!/^general(?: coaching)?$/i.test(requestedTopic.trim())) {
+        coachingTopic = findCoachingTopic(saved, requestedTopic);
+        if (!coachingTopic) throw new Error(`Unknown coaching topic "${requestedTopic}". Run npm run setup to add one.`);
+      }
+    } else if (!check && process.stdin.isTTY && process.stdout.isTTY) {
+      const terminalInput = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+      try {
+        const chosen = await selectCoachingTopic(saved, terminalInput);
+        if (chosen === null) console.log('Call cancelled.');
+        else await start(findCoachingTopic(saved, chosen), terminalInput);
+      } finally {
+        terminalInput.close();
+      }
+      return;
+    } else {
+      coachingTopic = findCoachingTopic(saved, saved.coachingTopic);
+    }
+  }
+  await start(coachingTopic);
+}
+
+async function startCall({ saved, provider, mode, selected, check, coachingTopic, terminalInput }) {
+  const topicReferences = coachingTopic?.referencePath ? referencePaths(coachingTopic.referencePath) : [];
+  if (coachingTopic?.referencePath && !topicReferences.length) {
+    throw new Error(`No Markdown or text references found at ${coachingTopic.referencePath}. Run npm run setup to update "${coachingTopic.name}".`);
+  }
+  if (coachingTopic?.guidePath && !referencePaths(coachingTopic.guidePath).length) {
+    throw new Error(`Could not find the bundled coaching guide at ${coachingTopic.guidePath}.`);
+  }
+  if (coachingTopic) delete process.env.LCA_COACH_STORIES_DIR;
+  else if (typeof saved.referenceDir === 'string' && saved.referenceDir) {
     if (saved.skill === 'call-coach') process.env.LCA_COACH_STORIES_DIR = saved.referenceDir;
     if (saved.skill === 'call-notes') process.env.LCA_NOTES_DIR = saved.referenceDir;
   }
@@ -66,14 +105,18 @@ async function main() {
   const count = folder ? referenceFiles(folder).length : 0;
   const label = notes ? (count === 1 ? 'note' : 'notes') : (count === 1 ? 'story' : 'stories');
   console.log([providerNames[provider], workflowNames[saved.skill], modeNames[mode],
+    coachingTopic?.name, coachingTopic?.guidePath ? 'Bundled guide' : '',
+    topicReferences.length ? `${topicReferences.length} coaching reference${topicReferences.length === 1 ? '' : 's'} available` : '',
     count ? `${count} ${label} available` : ''].filter(Boolean).join(' · '));
 
   if (check) {
+    if (coachingTopic?.guidePath) console.log(`Coaching guide ${coachingTopic.guidePath}`);
+    if (coachingTopic?.referencePath) console.log(`Reference location ${coachingTopic.referencePath}`);
     if (folder) console.log(`Reference folder ${folder}`);
     const root = config().source === 'wispr' ? wisprDir() : null;
     const meeting = latestTranscript(root);
     console.log(meeting && !transcriptFinished(meeting.f) ? 'Wispr has an active transcript.' : 'Start a Wispr meeting and wait for the first line.');
     return;
   }
-  await launch({ name: providerNames[provider], script: 'call.mjs', Client: clients[provider], args: [saved.skill, mode] });
+  await launch({ name: providerNames[provider], script: 'call.mjs', Client: clients[provider], args: [saved.skill, mode], coachingTopic, terminalInput });
 }

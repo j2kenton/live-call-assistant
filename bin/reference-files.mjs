@@ -13,16 +13,23 @@ export function referenceFiles(folder) {
     .map((entry) => entry.name);
 }
 
-export function readReferences(folder) {
-  return referenceFiles(folder)
-    .map((name) => {
+export function referencePaths(location) {
+  const stat = fs.statSync(location, { throwIfNoEntry: false });
+  if (stat?.isDirectory()) return referenceFiles(location).map((name) => path.join(location, name));
+  return stat?.isFile() && /\.(md|txt)$/i.test(location) ? [location] : [];
+}
+
+export function readReferences(location) {
+  return referencePaths(location)
+    .map((file) => {
+      const name = path.basename(file);
       const title = name.replace(/\.(md|txt)$/i, '').toLowerCase();
-      const body = fs.readFileSync(path.join(folder, name), 'utf8').trim();
+      const body = fs.readFileSync(file, 'utf8').trim();
       return { name, title, titleTerms: terms(title), bodyTerms: terms(body), body };
     });
 }
 
-export function relevantReferences(stories, { hint, transcript, kind }) {
+export function relevantReferences(stories, { hint, transcript, kind }, { includeSingleReference = false } = {}) {
   const recent = transcript.slice(kind === 'recap' ? -16_000 : -4000);
   const query = `${hint} ${recent}`.toLowerCase();
   const promptTerms = terms(hint);
@@ -35,7 +42,7 @@ export function relevantReferences(stories, { hint, transcript, kind }) {
       return total + match * (promptTerms.has(word) ? 3 : 1) * Math.log2(1 + stories.length / Math.max(1, count));
     }, named ? 100 : 0);
     return { story, named, score };
-  }).filter(({ story, score }) => story.body && score > 2)
+  }).filter(({ story, score }) => story.body && (score > 2 || (includeSingleReference && stories.length === 1)))
     .sort((a, b) => b.score - a.score || a.story.name.localeCompare(b.story.name));
 
   return ranked.slice(0, 3).map(({ story, named }) => {

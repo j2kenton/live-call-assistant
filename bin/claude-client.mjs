@@ -23,7 +23,7 @@ export class ClaudeClient {
     this.#cwd = cwd;
   }
 
-  async start(selected) {
+  async start(selected, { coachingGuide } = {}) {
     const [command, ...prefix] = requireProviderCommand('claude');
     const stories = coachStoriesDir(selected);
     const notes = callNotesDir(selected);
@@ -35,7 +35,7 @@ export class ClaudeClient {
     this.#temporary = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'lca-claude-'));
     const prompt = path.join(this.#temporary, 'instructions.md');
     fs.writeFileSync(prompt, callInstructions(selected, {
-      provider: 'Claude Code', coachStoryExcerpts: Boolean(this.#stories),
+      provider: 'Claude Code', coachStoryExcerpts: Boolean(this.#stories), coachingGuide,
       updateFormat: 'A launcher message with event live_call_update is JSON with kind, mode, hint, and transcript.',
     }) + '\n\nFor the launcher startup check, reply with exactly LCA_READY without calling a tool.\n');
 

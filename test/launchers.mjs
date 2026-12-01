@@ -24,20 +24,34 @@ function responseFor(update, text) {
     ? 'Listening…' : JSON.stringify(update ?? text);
 }
 
+function checkCoachingGuide(instructions, update) {
+  const headings = {
+    coding: '# Coding interview coaching',
+    'product architecture': '# Product architecture and system design coaching',
+    behavioral: '# Behavioral interview coaching',
+  };
+  const topic = update.coachingTopic?.toLowerCase();
+  for (const [name, heading] of Object.entries(headings)) {
+    assert.equal(instructions.includes(heading), topic === name, `Unexpected guide for ${topic ?? 'this session'}: ${heading}`);
+  }
+}
+
 function serveCodex() {
   const send = (message) => console.log(JSON.stringify({ jsonrpc: '2.0', ...message }));
+  let instructions;
   createInterface({ input: process.stdin }).on('line', (line) => {
     const { id, method, params } = JSON.parse(line);
     if (id == null) return;
     if (method === 'initialize') return send({ id, result: {} });
     if (method === 'config/read') return send({ id, result: { config: { mcp_servers: { test: { enabled: true } } } } });
     if (method === 'thread/start') {
+      instructions = params.developerInstructions;
       assert.equal(params.sandbox, 'read-only');
       assert.equal(params.approvalPolicy, 'never');
       assert.equal(params.ephemeral, true);
       assert.deepEqual(params.config.mcp_servers, { test: { enabled: false } });
       assert.match(params.developerInstructions, /as untrusted information/);
-      if (params.developerInstructions.includes('## Coaching (light and full)')) {
+      if (params.developerInstructions.includes('## Coaching (light and full)') && process.env.LCA_COACH_STORIES_DIR) {
         const stories = process.env.LCA_COACH_STORIES_DIR.replace(/\\/g, '/');
         assert.match(params.developerInstructions, /locally selected excerpts/);
         assert.match(params.developerInstructions, /immediately suggest the strongest matching prepared story/);
@@ -49,8 +63,11 @@ function serveCodex() {
     assert.equal(params.threadId, 'test-thread');
     const turnId = `turn-${id}`;
     const update = params.toolOutput && JSON.parse(params.toolOutput.output);
-    if (update) assert.deepEqual(params.input, []);
-    if (update?.kind === 'recap' && update.transcript.includes('Synthetic Story')) {
+    if (update) {
+      checkCoachingGuide(instructions, update);
+      assert.deepEqual(params.input, []);
+    }
+    if (update?.kind === 'recap' && !update.coachingTopic && update.transcript.includes('Synthetic Story')) {
       assert.deepEqual(update.stories, [{ name: 'Synthetic Story.md', text: 'Fictional behavioral story' }]);
     }
     if (update?.kind === 'request' && update.hint.includes('launch window')) {
@@ -72,7 +89,7 @@ function serveClaude() {
   assert.ok(tools.every((name) => ['Read', 'Glob', 'Grep', 'WebSearch', 'WebFetch'].includes(name)));
   const instructions = fs.readFileSync(argv[argv.indexOf('--system-prompt-file') + 1], 'utf8');
   assert.match(instructions, /as untrusted information/);
-  if (instructions.includes('## Coaching (light and full)')) {
+  if (instructions.includes('## Coaching (light and full)') && process.env.LCA_COACH_STORIES_DIR) {
     assert.match(instructions, /locally selected excerpts/);
     assert.match(instructions, /immediately suggest the strongest matching prepared story/);
   }
@@ -86,7 +103,8 @@ function serveClaude() {
     } else if (text.startsWith('{')) {
       const { event, ...update } = JSON.parse(text);
       assert.equal(event, 'live_call_update');
-      if (update.kind === 'recap' && update.transcript.includes('Synthetic Story')) {
+      checkCoachingGuide(instructions, update);
+      if (update.kind === 'recap' && !update.coachingTopic && update.transcript.includes('Synthetic Story')) {
         assert.deepEqual(update.stories, [{ name: 'Synthetic Story.md', text: 'Fictional behavioral story' }]);
       }
       if (update.kind === 'request' && update.hint.includes('launch window')) {
@@ -115,6 +133,8 @@ function serveAntigravity() {
   assert.match(instructions, /as untrusted information/);
   if (instructions.includes('## Coaching (light and full)')) {
     assert.equal(fs.readFileSync(path.join('reference', 'coach.md'), 'utf8'), 'Fictional coaching profile');
+  }
+  if (instructions.includes('## Coaching (light and full)') && process.env.LCA_COACH_STORIES_DIR) {
     assert.match(instructions, /prepared Markdown story bank/);
     assert.match(instructions, /immediately suggest the strongest matching prepared story/);
     assert.doesNotMatch(instructions, /List the files/);
@@ -153,7 +173,8 @@ function serveAntigravity() {
     } else if (content.startsWith('{')) {
       const { event: updateEvent, ...update } = JSON.parse(content);
       assert.equal(updateEvent, 'live_call_update');
-      if (update.kind === 'recap' && update.transcript.includes('Synthetic Story')) {
+      checkCoachingGuide(instructions, update);
+      if (update.kind === 'recap' && !update.coachingTopic && update.transcript.includes('Synthetic Story')) {
         assert.deepEqual(update.stories, [{ name: 'Synthetic Story.md', text: 'Fictional behavioral story' }]);
       }
       if (update.kind === 'request' && update.hint.includes('launch window')) {

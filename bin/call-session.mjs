@@ -2,22 +2,23 @@ import fs from 'node:fs';
 import { clearLine, createInterface, cursorTo } from 'node:readline';
 import { selection, skills, stopRequested } from './call-skills.mjs';
 import { config, HOME, wisprDir } from './lib.mjs';
+import { readReferences, relevantReferences } from './reference-files.mjs';
 import { latestTranscript, readEntries, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
 
-export async function launch({ name, script, Client, args = process.argv.slice(2) }) {
+export async function launch({ name, script, Client, args = process.argv.slice(2), coachingTopic, terminalInput }) {
   if (args.includes('--help') || !args.length) {
     console.log(`Usage: node bin/${script} <skill> [mode] [more skills]\n` +
       `Skills: ${skills.join(', ')}\n` +
       'Modes: call-coach light/full/review, call-negotiate prep/practice/review');
     return;
   }
-  try { await run(selection(args, name), { name, Client }); } catch (error) {
+  try { await run(selection(args, name), { name, Client, coachingTopic, terminalInput }); } catch (error) {
     console.error(`Live Call Assistant: ${error.message}`);
     process.exitCode = 1;
   }
 }
 
-async function run({ selected, mode }, { name, Client }) {
+async function run({ selected, mode }, { name, Client, coachingTopic, terminalInput }) {
   const offline = mode === 'prep' || mode === 'practice';
   const settings = config();
   if (!offline && settings.source !== 'wispr') throw new Error(`This ${name} launcher uses Wispr Flow on the computer.`);
@@ -26,9 +27,11 @@ async function run({ selected, mode }, { name, Client }) {
     throw new Error('No active Wispr transcript found. Start a Wispr meeting and wait for the first line.');
   }
 
+  const coachingGuide = coachingTopic?.guidePath && fs.readFileSync(coachingTopic.guidePath, 'utf8').trim();
+  const topicReferences = coachingTopic?.referencePath ? readReferences(coachingTopic.referencePath) : [];
   const client = new Client(HOME);
   const terminal = Boolean(process.stdin.isTTY && process.stdout.isTTY);
-  const input = createInterface({ input: process.stdin, output: process.stdout, terminal });
+  const input = terminalInput ?? createInterface({ input: process.stdin, output: process.stdout, terminal });
   input.setPrompt('> ');
   const show = (message) => {
     if (terminal && !input.closed) {
@@ -65,7 +68,7 @@ async function run({ selected, mode }, { name, Client }) {
   try {
     show(offline ? `Starting negotiation ${mode}. Type off to exit.` :
       `Starting ${name} for ${selected.join(', ')} (${mode}).`);
-    await client.start(selected);
+    await client.start(selected, { coachingGuide });
     const wait = () => new Promise((resolve) => {
       wake = () => { clearTimeout(timer); resolve(); };
       timer = setTimeout(wake, 500);
@@ -88,7 +91,12 @@ async function run({ selected, mode }, { name, Client }) {
         const maxChars = kind === 'recap' ? 60_000 : 16_000;
         const transcript = renderEntries(entries, settings);
         const excerpt = transcript.length > maxChars ? `[Earlier speech omitted]\n${transcript.slice(-maxChars)}` : transcript;
-        const answer = await client.update({ kind, mode, hint, transcript: excerpt });
+        const update = { kind, mode, hint, transcript: excerpt };
+        if (coachingTopic) {
+          update.coachingTopic = coachingTopic.name;
+          update.references = relevantReferences(topicReferences, update, { includeSingleReference: true });
+        }
+        const answer = await client.update(update);
         if (answer && !aborted && (!stop || kind === 'recap') && !/^(?:Listening(?:…|\.{3})?|·)$/i.test(answer)) {
           show(answer);
         }

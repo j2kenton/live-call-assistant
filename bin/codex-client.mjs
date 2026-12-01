@@ -37,13 +37,13 @@ export class CodexClient {
     });
   }
 
-  async start(selected) {
+  async start(selected, { coachingGuide } = {}) {
     const cwd = this.#cwd;
     const storiesFolder = coachStoriesDir(selected);
     const notesFolder = callNotesDir(selected);
     if (storiesFolder) this.#coachStories = readReferences(storiesFolder);
     if (notesFolder) this.#notes = readReferences(notesFolder);
-    const developerInstructions = callInstructions(selected, { coachStoryExcerpts: Boolean(this.#coachStories) });
+    const developerInstructions = callInstructions(selected, { coachStoryExcerpts: Boolean(this.#coachStories), coachingGuide });
     await this.#request('initialize', { clientInfo: { name: 'live_call_assistant', version: '0.1.0' } });
     this.#send({ method: 'initialized' });
     const { config } = await this.#request('config/read', { cwd, includeLayers: false });
