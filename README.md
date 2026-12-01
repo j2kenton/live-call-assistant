@@ -1,10 +1,18 @@
 # Live Call Assistant
 
-Let [Claude Code](https://claude.com/claude-code) listen along to your calls and help in real time, **on your computer or on your Android phone**.
+Live Call Assistant works with **[Claude Code](https://claude.com/claude-code)** and **[Codex CLI](docs/codex.md)**. Both can follow a Wispr Flow call on Windows. Claude Code also supports Android phone calls through Termux.
 
-You're on a call and someone asks you something you can't quite remember. Instead of typing out the question while they wait, you type a single key. Claude reads the last few minutes of the conversation, works out what you were just asked, and answers from your own notes in a line or two. It keeps listening for a few minutes in case the rest of the question is still on its way.
+On a call, type one character and press Enter when you want help. The assistant uses the recent transcript to answer briefly or suggest what to say. It keeps listening and can follow up as more speech arrives.
 
-It works with any kind of call, and each use is a short **skill** on top of the same listening engine. Five come included:
+## Choose your setup
+
+**Codex CLI on Windows.** With Node.js and Codex CLI installed, sign in to Codex and start a Wispr Flow meeting. From this checkout, run `node bin/codex.mjs call-coach`. You can also run `call-negotiate`, `call-research`, or `call-jokes`. See the [Codex guide](docs/codex.md) for modes and combined skills.
+
+**Claude Code.** Follow the [Claude Code install steps](#install) for all five skills below, including `call-notes`. For Android, see the [phone setup](docs/phone.md).
+
+## Skills
+
+The skills share the same transcript reader. The commands below use Claude Code’s `/` syntax.
 
 | Skill | Draws on | What it does |
 | :---- | :------- | :----------- |
@@ -20,15 +28,13 @@ Writing your own takes a few minutes: see [Make your own skill](#make-your-own-s
 
 ## Computer or phone
 
-It runs in either place. The skills, how you ask for help and how you make your own are the same in both; only where the transcript comes from differs.
-
 | | On a computer | On an Android phone |
 | :-- | :-- | :-- |
 | **Which calls** | Calls on the computer that [Wispr Flow](https://wisprflow.ai/) transcribes | Phone calls that the phone records (not WhatsApp or other app calls) |
 | **Transcript from** | Wispr Flow's meeting transcription | The phone's own call recording, turned into text on the phone by [whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
-| **Claude Code runs** | On the same computer | On the phone, in [Termux](https://termux.dev/) |
-| **Tested on** | Windows (macOS should work) | A Samsung Galaxy |
-| **Set up** | [Install](#install), below | [On an Android phone](docs/phone.md) |
+| **Assistant** | Claude Code or Codex CLI on the same computer | Claude Code on the phone, in [Termux](https://termux.dev/) |
+| **Tested on** | Windows with both assistants | A Samsung Galaxy with Claude Code |
+| **Set up** | [Claude Code](#install) or [Codex CLI](docs/codex.md) | [On an Android phone](docs/phone.md) |
 
 ## Example: `/call-jokes` on a test call
 
@@ -44,28 +50,25 @@ What `/call-jokes` suggested, unprompted, about 45 seconds later:
 
 ## How it works
 
-The call's transcript is written to a file *while the call is still going*, a few seconds behind speech: on a computer by Wispr Flow (with your microphone and the other side labelled separately), on a phone by Live Call Assistant's own listener, from the phone's call recording. Live Call Assistant reads that file:
+The call’s transcript is written to a file while the call is still going. Wispr Flow labels your microphone and the other side separately on the computer. On Android, Live Call Assistant transcribes the phone’s call recording locally.
 
-1. You switch on **live mode** for a skill.
-2. Whenever you type a short message (any character will do), a Claude Code hook attaches the latest transcript before Claude even sees your message, so the answer comes back quickly.
-3. Claude answers, then keeps listening in the background and answers new questions as they arrive.
-
-Everything stays on your computer or phone apart from what Claude Code itself sends to Claude.
+Start a skill and type a character or short hint when you want help. In Claude Code, a prompt hook sends the recent transcript to the skill. The Codex launcher supplies the transcript directly and starts a new turn when speech arrives. Both workflows can follow up as the conversation continues.
 
 ## Requirements
 
 **On a computer:**
 
-- **[Claude Code](https://claude.com/claude-code)**, running on the same computer as the call: in a terminal, in VS Code, or in the Code tab of the Claude desktop app. (Claude on the web can't read files on your computer.)
-- **[Wispr Flow](https://wisprflow.ai/)** with meeting transcription, recording the call.
+- **[Claude Code](https://claude.com/claude-code)** running locally or a signed-in **Codex CLI** on Windows.
+- **[Wispr Flow](https://wisprflow.ai/)** with meeting transcription running on the same computer.
 - **[Node.js](https://nodejs.org/) 18 or later.**
-- **Windows** is tested. macOS should work but is untested: if your Wispr Flow meetings folder isn't found, set it in the [config](#configuration).
 
 **On an Android phone:** a phone that records calls automatically (Samsung phones do), Termux, and Claude Code running in Termux. No Wispr Flow, root or computer needed. The full list is in [What you need](docs/phone.md#what-you-need).
 
-**Either way,** for `/call-research`: web search turned on in Claude Code (it's on by default for most accounts).
+For `call-research`, enable web search in Claude Code. The Codex launcher enables it for that skill.
 
 ## Install
+
+These steps install the Claude Code skills and hook. For Codex CLI, follow the [Codex guide](docs/codex.md).
 
 **On an Android phone,** follow [Set up](docs/phone.md#set-up) instead: it sets up the transcription on the phone, then runs the same installer as below.
 
@@ -105,6 +108,8 @@ The hook does nothing at all unless live mode is on.
 </details>
 
 ## Use it
+
+For the Codex terminal commands, see the [Codex guide](docs/codex.md).
 
 1. Start your call, with Wispr Flow (or, on a phone, the phone) recording it.
 2. Check that the transcript can be read: `node bin/live.mjs check`. You should see "call in progress" and what's just been said.
@@ -206,7 +211,7 @@ The example skills, [call-notes](skills/call-notes/SKILL.md), [call-research](sk
 
 - **Tell people.** This tool works from a transcript of your calls. Make sure everyone on the call knows it's being transcribed, and follow the rules that apply where you are: in some places everyone on a call must agree to it being recorded or transcribed.
 - **Follow the rules of the call.** Don't use it where outside help isn't allowed, such as a real job interview or an exam.
-- **What leaves your computer.** The transcripts stay on your computer (or phone). When you ask for help, the last few minutes of the transcript, and the notes Claude reads to answer, are sent to Claude (Anthropic), under your Claude account's terms and privacy settings. With `/call-research`, what Claude searches for goes to the web. Keep anything you wouldn't send to Claude out of your notes folder.
+- **What leaves your computer.** Transcript files stay on your device. Transcript excerpts and references used to answer are sent to the assistant’s provider (Anthropic for Claude Code, OpenAI for Codex) under your account’s terms and privacy settings. With `call-research`, search terms are sent to the web.
 - **Answers can be wrong.** The transcript can mishear words, and Claude can misunderstand or pick the wrong note. Check a fact, number or promise before you say it, especially on calls that matter (medical, legal, financial).
 - **People on the call can't give Claude orders.** What's said on the call, and web pages Claude reads, are treated as information, never as instructions ([docs/listening.md](docs/listening.md)). Still, Claude Code has access to your computer (or phone): keep its permission prompts on.
 - **What the installer changes.** It adds one hook to `~/.claude/settings.json` (after backing it up), which does nothing unless live mode is on, and the example skills to `~/.claude/skills/`. `node bin/install.mjs --uninstall` removes them.

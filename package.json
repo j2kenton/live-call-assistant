@@ -1,7 +1,7 @@
 {
   "name": "live-call-assistant",
   "version": "0.1.0",
-  "description": "Let Claude Code listen along to your calls and help in real time, using Wispr Flow's live transcript or an Android phone's call recordings.",
+  "description": "Get real-time help with Claude Code or Codex, using Wispr Flow's live transcript or Android call recordings.",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -10,8 +10,9 @@
   },
   "scripts": {
     "install-claude": "node bin/install.mjs",
+    "call:codex": "node bin/codex.mjs",
     "check": "node bin/live.mjs check",
     "phone": "node bin/phone.mjs",
-    "test": "node test/run.mjs"
+    "test": "node test/run.mjs && node test/codex.mjs"
   }
 }
