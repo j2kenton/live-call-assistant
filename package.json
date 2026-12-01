@@ -1,7 +1,7 @@
 {
   "name": "live-call-assistant",
   "version": "0.1.0",
-  "description": "Get real-time help with Claude Code or Codex, using Wispr Flow's live transcript or Android call recordings.",
+  "description": "Get real-time help with Claude Code, Codex CLI, or Antigravity CLI, using Wispr Flow's live transcript or Android call recordings.",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -11,8 +11,9 @@
   "scripts": {
     "install-claude": "node bin/install.mjs",
     "call:codex": "node bin/codex.mjs",
+    "call:antigravity": "node bin/antigravity.mjs",
     "check": "node bin/live.mjs check",
     "phone": "node bin/phone.mjs",
-    "test": "node test/run.mjs && node test/codex.mjs"
+    "test": "node test/run.mjs && node test/launchers.mjs"
   }
 }

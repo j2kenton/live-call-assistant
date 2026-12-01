@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
+import { callInstructions } from './call-skills.mjs';
 
 function codexCommand() {
   const override = process.env.LCA_CODEX_BIN;
@@ -21,6 +22,8 @@ function codexCommand() {
 
 export class CodexClient {
   #child;
+  #cwd;
+  #threadId;
   #nextId = 0;
   #requests = new Map();
   #turn = null;
@@ -29,6 +32,7 @@ export class CodexClient {
   #diagnostics = '';
 
   constructor(cwd) {
+    this.#cwd = cwd;
     const [command, ...prefix] = codexCommand();
     this.#child = spawn(command, [
       ...prefix, 'app-server', '--listen', 'stdio://', '--disable', 'hooks', '--disable', 'apps', '--disable', 'plugins',
@@ -47,32 +51,42 @@ export class CodexClient {
     });
   }
 
-  async start({ cwd, developerInstructions, research }) {
+  async start(selected) {
+    const cwd = this.#cwd;
+    const developerInstructions = callInstructions(selected);
     await this.#request('initialize', { clientInfo: { name: 'live_call_assistant', version: '0.1.0' } });
     this.#send({ method: 'initialized' });
     const { config } = await this.#request('config/read', { cwd, includeLayers: false });
     const servers = Object.keys(config.mcp_servers ?? {});
     const overrides = {
-      web_search: research ? 'live' : 'disabled',
+      web_search: selected.includes('call-research') ? 'live' : 'disabled',
       mcp_servers: Object.fromEntries(servers.map((name) => [name, { enabled: false }])),
     };
     const { thread } = await this.#request('thread/start', {
       cwd, developerInstructions, ephemeral: true, approvalPolicy: 'never', sandbox: 'read-only',
       config: overrides,
     });
-    return thread.id;
+    this.#threadId = thread.id;
   }
 
-  async turn(threadId, input) {
+  ask(text) {
+    return this.#runTurn({ input: [{ type: 'text', text }] });
+  }
+
+  update(update) {
+    return this.#runTurn({ input: [], toolOutput: { name: 'live_call_update', output: JSON.stringify(update) } });
+  }
+
+  async #runTurn(input) {
     this.assertOpen();
     if (this.#turn) throw new Error('A Codex turn is already active.');
     let timer;
     const completed = new Promise((resolve, reject) => {
-      this.#turn = { threadId, messages: [], resolve, reject };
+      this.#turn = { threadId: this.#threadId, messages: [], resolve, reject };
       timer = setTimeout(() => reject(new Error('The Codex turn timed out.')), 90_000);
     });
     try {
-      const [, answer] = await Promise.all([this.#request('turn/start', { threadId, ...input }), completed]);
+      const [, answer] = await Promise.all([this.#request('turn/start', { threadId: this.#threadId, ...input }), completed]);
       return answer;
     } finally {
       clearTimeout(timer);

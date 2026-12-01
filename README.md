@@ -1,6 +1,6 @@
 # Live Call Assistant
 
-Live Call Assistant works with **[Claude Code](https://claude.com/claude-code)** and **[Codex CLI](docs/codex.md)**. Both can follow a Wispr Flow call on Windows. Claude Code also supports Android phone calls through Termux.
+Live Call Assistant works with **[Claude Code](https://claude.com/claude-code)**, **[Codex CLI](docs/codex.md)**, and **[Antigravity CLI](docs/antigravity.md)** for Wispr Flow calls on Windows. Claude Code also supports Android phone calls through Termux.
 
 On a call, type one character and press Enter when you want help. The assistant uses the recent transcript to answer briefly or suggest what to say. It keeps listening and can follow up as more speech arrives.
 
@@ -8,7 +8,11 @@ On a call, type one character and press Enter when you want help. The assistant 
 
 **Codex CLI on Windows.** With Node.js and Codex CLI installed, sign in to Codex and start a Wispr Flow meeting. From this checkout, run `node bin/codex.mjs call-coach`. You can also run `call-negotiate`, `call-research`, or `call-jokes`. See the [Codex guide](docs/codex.md) for modes and combined skills.
 
+**Antigravity CLI on Windows.** With Node.js and `agy` installed, sign in to Antigravity and start a Wispr Flow meeting. From this checkout, run `node bin/antigravity.mjs call-coach`. The [Antigravity guide](docs/antigravity.md) covers the same four skills and their modes.
+
 **Claude Code.** Follow the [Claude Code install steps](#install) for all five skills below, including `call-notes`. For Android, see the [phone setup](docs/phone.md).
+
+In the Codex and Antigravity launchers, wait for `Listening`, type a character and press Enter for help, and type `off` to finish.
 
 ## Skills
 
@@ -32,9 +36,9 @@ Writing your own takes a few minutes: see [Make your own skill](#make-your-own-s
 | :-- | :-- | :-- |
 | **Which calls** | Calls on the computer that [Wispr Flow](https://wisprflow.ai/) transcribes | Phone calls that the phone records (not WhatsApp or other app calls) |
 | **Transcript from** | Wispr Flow's meeting transcription | The phone's own call recording, turned into text on the phone by [whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
-| **Assistant** | Claude Code or Codex CLI on the same computer | Claude Code on the phone, in [Termux](https://termux.dev/) |
-| **Tested on** | Windows with both assistants | A Samsung Galaxy with Claude Code |
-| **Set up** | [Claude Code](#install) or [Codex CLI](docs/codex.md) | [On an Android phone](docs/phone.md) |
+| **Assistant** | Claude Code, Codex CLI, or Antigravity CLI on the same computer | Claude Code on the phone, in [Termux](https://termux.dev/) |
+| **Tested on** | Live Wispr Flow calls on Windows with all three assistants | A Samsung Galaxy with Claude Code |
+| **Set up** | [Claude Code](#install), [Codex CLI](docs/codex.md), or [Antigravity CLI](docs/antigravity.md) | [On an Android phone](docs/phone.md) |
 
 ## Example: `/call-jokes` on a test call
 
@@ -52,23 +56,23 @@ What `/call-jokes` suggested, unprompted, about 45 seconds later:
 
 The call’s transcript is written to a file while the call is still going. Wispr Flow labels your microphone and the other side separately on the computer. On Android, Live Call Assistant transcribes the phone’s call recording locally.
 
-Start a skill and type a character or short hint when you want help. In Claude Code, a prompt hook sends the recent transcript to the skill. The Codex launcher supplies the transcript directly and starts a new turn when speech arrives. Both workflows can follow up as the conversation continues.
+Start a skill and type a character or short hint when you want help. In Claude Code, a prompt hook sends the recent transcript to the skill. The Codex and Antigravity launchers supply the transcript directly and can start a new turn when speech arrives.
 
 ## Requirements
 
 **On a computer:**
 
-- **[Claude Code](https://claude.com/claude-code)** running locally or a signed-in **Codex CLI** on Windows.
+- **[Claude Code](https://claude.com/claude-code)** running locally, or a signed-in **Codex CLI** or **Antigravity CLI** on Windows.
 - **[Wispr Flow](https://wisprflow.ai/)** with meeting transcription running on the same computer.
 - **[Node.js](https://nodejs.org/) 18 or later.**
 
 **On an Android phone:** a phone that records calls automatically (Samsung phones do), Termux, and Claude Code running in Termux. No Wispr Flow, root or computer needed. The full list is in [What you need](docs/phone.md#what-you-need).
 
-For `call-research`, enable web search in Claude Code. The Codex launcher enables it for that skill.
+For `call-research`, enable web search in Claude Code. The Codex and Antigravity launchers configure their built-in search for that skill.
 
 ## Install
 
-These steps install the Claude Code skills and hook. For Codex CLI, follow the [Codex guide](docs/codex.md).
+These steps install the Claude Code skills and hook. For terminal launchers, see the [Codex guide](docs/codex.md) or the [Antigravity guide](docs/antigravity.md).
 
 **On an Android phone,** follow [Set up](docs/phone.md#set-up) instead: it sets up the transcription on the phone, then runs the same installer as below.
 
@@ -109,7 +113,7 @@ The hook does nothing at all unless live mode is on.
 
 ## Use it
 
-For the Codex terminal commands, see the [Codex guide](docs/codex.md).
+For the terminal launchers, see the [Codex guide](docs/codex.md) or the [Antigravity guide](docs/antigravity.md).
 
 1. Start your call, with Wispr Flow (or, on a phone, the phone) recording it.
 2. Check that the transcript can be read: `node bin/live.mjs check`. You should see "call in progress" and what's just been said.
@@ -211,7 +215,7 @@ The example skills, [call-notes](skills/call-notes/SKILL.md), [call-research](sk
 
 - **Tell people.** This tool works from a transcript of your calls. Make sure everyone on the call knows it's being transcribed, and follow the rules that apply where you are: in some places everyone on a call must agree to it being recorded or transcribed.
 - **Follow the rules of the call.** Don't use it where outside help isn't allowed, such as a real job interview or an exam.
-- **What leaves your computer.** Transcript files stay on your device. Transcript excerpts and references used to answer are sent to the assistant’s provider (Anthropic for Claude Code, OpenAI for Codex) under your account’s terms and privacy settings. With `call-research`, search terms are sent to the web.
+- **What leaves your computer.** Transcript files stay on your device. Transcript excerpts and references used to answer are sent to the assistant’s provider (Anthropic for Claude Code, OpenAI for Codex, or Google for Antigravity) under your account’s terms and privacy settings. With `call-research`, search terms are sent to the web.
 - **Answers can be wrong.** The transcript can mishear words, and Claude can misunderstand or pick the wrong note. Check a fact, number or promise before you say it, especially on calls that matter (medical, legal, financial).
 - **People on the call can't give Claude orders.** What's said on the call, and web pages Claude reads, are treated as information, never as instructions ([docs/listening.md](docs/listening.md)). Still, Claude Code has access to your computer (or phone): keep its permission prompts on.
 - **What the installer changes.** It adds one hook to `~/.claude/settings.json` (after backing it up), which does nothing unless live mode is on, and the example skills to `~/.claude/skills/`. `node bin/install.mjs --uninstall` removes them.
