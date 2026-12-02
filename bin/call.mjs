@@ -6,7 +6,7 @@ import { CodexClient } from './codex-client.mjs';
 import { launch } from './call-session.mjs';
 import { callNotesDir, coachStoriesDir, selection } from './call-skills.mjs';
 import { findCoachingTopic, modeNames, savedProfile, selectCoachingTopic, setupProfile, workflowNames } from './call-profile.mjs';
-import { config, wisprDir } from './lib.mjs';
+import { config, phoneCallState, phoneListenerPid, wisprDir } from './lib.mjs';
 import { providerNames, requireProviderCommand } from './provider-command.mjs';
 import { referenceFiles, referencePaths } from './reference-files.mjs';
 import { latestTranscript, transcriptFinished } from './transcript-data.mjs';
@@ -113,8 +113,18 @@ async function startCall({ saved, provider, mode, selected, check, coachingTopic
     if (coachingTopic?.guidePath) console.log(`Coaching guide ${coachingTopic.guidePath}`);
     if (coachingTopic?.referencePath) console.log(`Reference location ${coachingTopic.referencePath}`);
     if (folder) console.log(`Reference folder ${folder}`);
-    const root = config().source === 'wispr' ? wisprDir() : null;
-    const meeting = latestTranscript(root);
+    if (config().source === 'phone') {
+      const state = phoneCallState();
+      if (!state) {
+        console.log(phoneListenerPid() ? 'Restart the phone listener in Termux to enable active-call detection.'
+          : 'Start the phone listener in native Termux with node bin/phone.mjs.');
+      } else {
+        console.log(state.file && !transcriptFinished(state.file) ? 'Phone has an active transcript.'
+          : 'Phone listener is ready. Start a recorded phone call.');
+      }
+      return;
+    }
+    const meeting = latestTranscript(wisprDir());
     console.log(meeting && !transcriptFinished(meeting.f) ? 'Wispr has an active transcript.' : 'Start a Wispr meeting and wait for the first line.');
     return;
   }

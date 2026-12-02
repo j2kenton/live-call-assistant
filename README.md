@@ -1,14 +1,14 @@
 # Live Call Assistant
 
-Live Call Assistant works with **[Claude Code](https://claude.com/claude-code)**, **[Codex CLI](docs/codex.md)**, and **[Antigravity CLI](docs/antigravity.md)** for Wispr Flow calls on Windows. Claude Code also supports Android phone calls through Termux.
+Live Call Assistant works with **[Claude Code](https://claude.com/claude-code)**, **[Codex CLI](docs/codex.md)**, and **[Antigravity CLI](docs/antigravity.md)**. Use Wispr Flow on Windows or recorded phone calls on [Android with Termux](docs/phone.md).
 
 On a call, type one character and press Enter when you want help. The assistant uses the recent transcript to answer briefly or suggest what to say. It keeps listening and can follow up as more speech arrives.
 
 ## Choose your setup
 
-**One launcher for Windows.** Install Node.js and sign in to Claude Code, Codex CLI, or Antigravity CLI. From this checkout, run `npm run call` to choose an assistant and a workflow. Coaching includes coding, product architecture, and behavioral interview guides. Pick a guide when you start a call, or use `npm run setup` to add a custom topic or attach your own references. See the [launcher guide](docs/launcher.md).
+**One launcher for Windows and Android.** Install Node.js and sign in to your assistant CLI. From this checkout, run `npm run call` to choose an assistant and a workflow. Coaching includes coding, product architecture, and behavioral interview guides. Pick a guide when you start a call, or use `npm run setup` to add a custom topic or attach your own references. See the [launcher guide](docs/launcher.md).
 
-**Claude Code commands or Android.** Follow the [Claude Code install steps](#install) for slash commands or the [phone setup](docs/phone.md) for Android calls.
+**Claude Code slash commands.** Follow the [Claude Code install steps](#install) to use skills directly in Claude Code.
 
 In quiet review, type `off` to finish and get a debrief. In live mode, type a character and press Enter for help.
 
@@ -34,8 +34,8 @@ Writing your own takes a few minutes: see [Make your own skill](#make-your-own-s
 | :-- | :-- | :-- |
 | **Which calls** | Calls on the computer that [Wispr Flow](https://wisprflow.ai/) transcribes | Phone calls that the phone records (not WhatsApp or other app calls) |
 | **Transcript from** | Wispr Flow's meeting transcription | The phone's own call recording, turned into text on the phone by [whisper.cpp](https://github.com/ggml-org/whisper.cpp) |
-| **Assistant** | Claude Code, Codex CLI, or Antigravity CLI on the same computer | Claude Code on the phone, in [Termux](https://termux.dev/) |
-| **Tested on** | Live Wispr Flow calls on Windows with all three assistants | A Samsung Galaxy with Claude Code |
+| **Assistant** | Claude Code, Codex CLI, or Antigravity CLI on the same computer | Claude Code or Codex in Termux, or Antigravity CLI in Ubuntu under Termux |
+| **Tested on** | Live Wispr Flow calls on Windows with all three assistants | Live calls on a Samsung Galaxy with Claude Code. Automated phone-transcript tests cover the Codex and Antigravity launchers. |
 | **Set up** | [Claude Code](#install), [Codex CLI](docs/codex.md), or [Antigravity CLI](docs/antigravity.md) | [On an Android phone](docs/phone.md) |
 
 ## Example: `/call-jokes` on a test call
@@ -64,7 +64,7 @@ Start a skill and type a character or short hint when you want help. In Claude C
 - **[Wispr Flow](https://wisprflow.ai/)** with meeting transcription running on the same computer.
 - **[Node.js](https://nodejs.org/) 18 or later.**
 
-**On an Android phone:** a phone that records calls automatically (Samsung phones do), Termux, and Claude Code running in Termux. No Wispr Flow, root or computer needed. The full list is in [What you need](docs/phone.md#what-you-need).
+**On an Android phone:** a phone that records calls and shares the recordings with Termux, plus a signed-in assistant CLI on the phone. See [Android requirements and setup](docs/phone.md#what-you-need).
 
 For `call-research`, enable web search in Claude Code. The Codex and Antigravity launchers configure their built-in search for that skill.
 
@@ -72,7 +72,7 @@ For `call-research`, enable web search in Claude Code. The Codex and Antigravity
 
 These steps install the Claude Code skills and hook. For terminal launchers, see the [Codex guide](docs/codex.md) or the [Antigravity guide](docs/antigravity.md).
 
-**On an Android phone,** follow [Set up](docs/phone.md#set-up) instead: it sets up the transcription on the phone, then runs the same installer as below.
+**On an Android phone,** follow the [phone setup](docs/phone.md#set-up) for local transcription and your chosen assistant CLI.
 
 **On a computer:**
 

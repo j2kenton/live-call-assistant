@@ -23,7 +23,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PHONE_DIR, PHONE_LANGUAGES_FILE, PHONE_LANGUAGE_FILE, PHONE_PID_FILE, collapseRepeats, config, phoneListenerPid } from './lib.mjs';
+import { PHONE_CALL_STATE_FILE, PHONE_DIR, PHONE_LANGUAGES_FILE, PHONE_LANGUAGE_FILE, PHONE_PID_FILE,
+  collapseRepeats, config, phoneListenerPid, setPhoneLanguage } from './lib.mjs';
 import { audioData, boxes, isComplete, playable } from './m4a.mjs';
 
 const cfg = config();
@@ -89,6 +90,11 @@ function listRecordings(dir) {
       return st.isFile() ? { f, name: n.replace(/^\.pending-\d+-/, ''), size: st.size, mtime: st.mtimeMs } : null;
     } catch { return null; }
   }).filter(Boolean).sort((a, b) => b.mtime - a.mtime);
+}
+
+function wasStillRecording(rec) {
+  if (!PARTIAL_OK.test(rec.f)) return false;
+  try { return !isComplete(fs.readFileSync(rec.f)); } catch { return false; }
 }
 
 // Decode audio to 16 kHz mono 16-bit samples. Returns an Int16Array.
@@ -272,7 +278,8 @@ class Call {
   constructor(rec, dir) {
     this.rec = rec;
     this.dir = dir;
-    this.folder = path.join(PHONE_DIR, callId(rec.name));
+    fs.mkdirSync(PHONE_DIR, { recursive: true });
+    this.folder = fs.mkdtempSync(path.join(PHONE_DIR, `${callId(rec.name)}-`));
     this.live = path.join(this.folder, 'live.ndjson');
     this.done = 0;                   // samples transcribed so far
     // Detecting the language takes Whisper longer than transcribing (10 s against 4 s for 8 s of speech on
@@ -286,8 +293,6 @@ class Call {
     this.lastGrowth = Date.now();
     this.finished = false;
     this.n = 0;
-    fs.mkdirSync(this.folder, { recursive: true });
-    fs.rmSync(path.join(this.folder, 'refined.ndjson'), { force: true });
     fs.writeFileSync(this.live, JSON.stringify({ meta: { v: 3, source: 'phone', recording: rec.name } }) + '\n');
   }
 
@@ -392,35 +397,57 @@ function watch() {
   const other = phoneListenerPid();
   if (other && other !== process.pid) { console.log(`Already running (process ${other}).`); process.exit(0); }
   fs.mkdirSync(path.dirname(PHONE_PID_FILE), { recursive: true });
+  const publish = (call) => {
+    const id = call ? path.basename(call.folder) : null;
+    const temporary = `${PHONE_CALL_STATE_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(temporary, JSON.stringify({ pid: process.pid, id }) + '\n');
+    fs.renameSync(temporary, PHONE_CALL_STATE_FILE);
+  };
+  publish(null);
   fs.writeFileSync(PHONE_PID_FILE, String(process.pid));
-  const unregister = () => { try { if (fs.readFileSync(PHONE_PID_FILE, 'utf8') === String(process.pid)) fs.rmSync(PHONE_PID_FILE); } catch {} };
+  const unregister = () => {
+    try {
+      if (fs.readFileSync(PHONE_PID_FILE, 'utf8') !== String(process.pid)) return;
+      fs.rmSync(PHONE_CALL_STATE_FILE, { force: true });
+      fs.rmSync(PHONE_PID_FILE, { force: true });
+    } catch {}
+  };
   process.on('exit', unregister);
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(0));
   if (cfg.source !== 'phone') {
-    console.log('Note: "source" isn\'t "phone" in ~/.live-call-assistant/config.json, so Claude Code will still read ' +
+    console.log('Note: "source" isn\'t "phone" in ~/.live-call-assistant/config.json, so the call assistants will still read ' +
       'Wispr Flow\'s transcripts. Set it to "phone" (docs/phone.md).');
   }
   log(`watching ${dir} (model ${path.basename(whisperModel())}, language ${cfg.language}). Ctrl+C to stop.`);
-  // Recordings already there are left alone, except one changed in the last two minutes (a call that was
-  // already going when this started). Each recording is handled once, by name: Android may rename it when
-  // the call ends (".pending-…" -> the final name).
-  const handled = new Set(listRecordings(dir).filter((r) => Date.now() - r.mtime >= 120e3).map((r) => r.name));
+  // A recent file without an index can be an abandoned recording. Wait for it to change before
+  // resuming it. Track by name because Android can rename the pending file when the call ends.
+  const recent = Date.now() - 120e3;
+  const handled = new Set();
+  const resumable = new Map();
+  for (const rec of listRecordings(dir)) {
+    if (rec.mtime > recent && wasStillRecording(rec)) resumable.set(rec.name, rec);
+    else handled.add(rec.name);
+  }
   let call = null;
   const tick = () => {
     try {
-      if (call && !call.finished) {
-        call.step();
-        return;
-      }
-      call = null;
-      const next = listRecordings(dir).find((r) => !handled.has(r.name));
-      if (next) {
+      if (!call || call.finished) {
+        const next = listRecordings(dir).find((rec) => {
+          if (handled.has(rec.name)) return false;
+          const previous = resumable.get(rec.name);
+          return !previous || rec.f !== previous.f || rec.size !== previous.size ||
+            (rec.mtime !== previous.mtime && !wasStillRecording(rec));
+        });
+        if (!next) return;
+        const nextCall = new Call(next, dir);
+        publish(nextCall);
+        call = nextCall;
+        resumable.delete(next.name);
         handled.add(next.name);
         log(`call recording: ${next.name}`);
-        call = new Call(next, dir);
         log(`language: ${call.language || 'auto'} (${{ config: 'from "languages" in the config', learned: 'learned from earlier calls', default: 'the default' }[call.startHow]})`);
-        call.step();
       }
+      call.step();
     } catch (e) {
       log(`error: ${e.message}`);
     }
@@ -532,7 +559,7 @@ if (cmd === 'check') {
     console.log(`Live:       ${ref ? 'ready (an earlier recording can lend its index)' : 'after the call only until one call has been recorded'}`);
   }
   if (problems.length) { console.log(`\n${problems.join('\n')}`); process.exit(2); }
-  console.log('\nAll set. During a call, run a skill in Claude Code (for example /call-notes): that starts the listener too.');
+  console.log('\nAll set. Run npm run call to choose an assistant, or start an installed skill in Claude Code.');
 } else if (cmd === 'transcribe' && rest[0]) {
   transcribeFile(rest[0]);
 } else if (cmd === 'simulate' && rest[0]) {
@@ -540,8 +567,7 @@ if (cmd === 'check') {
   const speed = i >= 0 ? Number(rest.splice(i, 2)[1]) || 1 : 1;
   await simulate(rest[0], rest[1] || recordingsDir(), speed);
 } else if (cmd === 'language' && rest[0]) {
-  fs.mkdirSync(path.dirname(PHONE_LANGUAGE_FILE), { recursive: true });
-  fs.writeFileSync(PHONE_LANGUAGE_FILE, JSON.stringify({ language: rest[0], at: Date.now() }) + '\n');
+  setPhoneLanguage(rest[0]);
   console.log(`Transcribing the current call (or the next one, if it starts in the next two minutes) in: ${rest[0]}`);
 } else if (cmd === 'probe') {
   probe();

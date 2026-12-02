@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { clearLine, createInterface, cursorTo } from 'node:readline';
 import { selection, skills, stopRequested } from './call-skills.mjs';
-import { config, HOME, wisprDir } from './lib.mjs';
+import { config, HOME, languageRequest, phoneCallState, phoneListenerPid, setPhoneLanguage, startPhoneListener, wisprDir } from './lib.mjs';
 import { readReferences, relevantReferences } from './reference-files.mjs';
 import { latestTranscript, readEntries, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
 
@@ -21,15 +21,17 @@ export async function launch({ name, script, Client, args = process.argv.slice(2
 async function run({ selected, mode }, { name, Client, coachingTopic, terminalInput }) {
   const offline = mode === 'prep' || mode === 'practice';
   const settings = config();
-  if (!offline && settings.source !== 'wispr') throw new Error(`This ${name} launcher uses Wispr Flow on the computer.`);
-  const meeting = offline ? null : latestTranscript(wisprDir());
-  if (!offline && (!meeting || transcriptFinished(meeting.f))) {
+  const phone = !offline && settings.source === 'phone';
+  if (!offline && !phone && settings.source !== 'wispr') throw new Error('Set the transcript source to wispr or phone.');
+  let meeting = offline || phone ? null : latestTranscript(wisprDir())?.f;
+  if (!offline && !phone && (!meeting || transcriptFinished(meeting))) {
     throw new Error('No active Wispr transcript found. Start a Wispr meeting and wait for the first line.');
   }
 
   const coachingGuide = coachingTopic?.guidePath && fs.readFileSync(coachingTopic.guidePath, 'utf8').trim();
   const topicReferences = coachingTopic?.referencePath ? readReferences(coachingTopic.referencePath) : [];
-  const client = new Client(HOME);
+  let client;
+  let phonePid;
   const terminal = Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const input = terminalInput ?? createInterface({ input: process.stdin, output: process.stdout, terminal });
   input.setPrompt('> ');
@@ -57,7 +59,7 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
   });
   const abort = () => {
     aborted = true;
-    client.close();
+    client?.close();
     wake();
   };
   const inputClosed = () => { if (!stop) abort(); };
@@ -65,14 +67,45 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
   input.on('SIGINT', abort);
   process.on('SIGINT', abort);
 
+  const wait = () => new Promise((resolve) => {
+    wake = () => { clearTimeout(timer); resolve(); };
+    timer = setTimeout(wake, 500);
+  });
   try {
+    if (phone) {
+      const nativeAndroid = process.platform === 'android' || /^\/data\/(?:data|user\/\d+)\/com\.termux\/files\/usr\//.test(process.execPath);
+      if (!phoneListenerPid() && nativeAndroid) {
+        const status = startPhoneListener();
+        if (status) show(status);
+      }
+      const initialState = phoneCallState();
+      if (!initialState) {
+        throw new Error(phoneListenerPid()
+          ? 'Restart the phone listener in Termux to enable active-call detection.'
+          : 'Start the phone listener in native Termux with node bin/phone.mjs.');
+      }
+      phonePid = initialState.pid;
+      const previousCall = initialState.file && transcriptFinished(initialState.file) ? initialState.file : null;
+      if (!initialState.file || previousCall) {
+        show('Waiting for a recorded phone call. Type off to cancel.');
+      }
+      while (!stop && !aborted) {
+        const state = phoneCallState();
+        if (state?.pid !== phonePid) throw new Error('The phone listener stopped while waiting for a call.');
+        // A short call can finish between polls. Its marker still belongs to this waiting session.
+        if (state.file && state.file !== previousCall) {
+          meeting = state.file;
+          break;
+        }
+        await wait();
+      }
+      if (!meeting) return;
+    }
+
     show(offline ? `Starting negotiation ${mode}. Type off to exit.` :
       `Starting ${name} for ${selected.join(', ')} (${mode}).`);
+    client = new Client(HOME);
     await client.start(selected, { coachingGuide });
-    const wait = () => new Promise((resolve) => {
-      wake = () => { clearTimeout(timer); resolve(); };
-      timer = setTimeout(wake, 500);
-    });
     const ask = async (text) => {
       const answer = await client.ask(text);
       if (answer && !aborted) show(answer);
@@ -114,25 +147,33 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
 
       while (!aborted) {
         client.assertOpen();
-        const stats = fs.statSync(meeting.f, { throwIfNoEntry: false });
+        const stats = fs.statSync(meeting, { throwIfNoEntry: false });
         const currentStamp = stats && `${stats.size}:${stats.mtimeMs}`;
         if (stats?.isFile() && currentStamp !== stamp) {
-          entries = readEntries(meeting.f);
+          entries = readEntries(meeting);
           stamp = currentStamp;
           lastUpdate = Date.now();
           if (entries.length < cursor) cursor = 0;
         }
-        if (!stop && (!stats || transcriptFinished(meeting.f))) reason = 'The Wispr call ended.';
+        if (!stop && (!stats || transcriptFinished(meeting))) reason = phone ? 'The phone call ended.' : 'The Wispr call ended.';
+        else if (!stop && phone && phoneListenerPid() !== phonePid) reason = 'The phone listener stopped.';
         else if (!stop && Date.now() >= endsAt) reason = 'The live session reached its time limit.';
         if (stop || reason) {
           stop = true;
           if (reason) show(reason);
-          if (canRecap && entries.length) await send('recap', entries);
+          if (canRecap) {
+            if (stats?.isFile()) entries = readEntries(meeting);
+            if (entries.length) await send('recap', entries);
+          }
           break;
         }
         if (pending.length) {
           const line = pending.shift();
-          if (selected.includes('call-coach') && /^(light|full|review)$/i.test(line)) {
+          const language = phone ? languageRequest(line) : null;
+          if (language) {
+            setPhoneLanguage(language);
+            show(`Phone transcription language is now ${language}.`);
+          } else if (selected.includes('call-coach') && /^(light|full|review)$/i.test(line)) {
             mode = line.toLowerCase();
             cursor = entries.length;
             show(`Coaching mode is ${mode}.`);
@@ -171,7 +212,8 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
     process.off('SIGINT', abort);
     clearTimeout(timer);
     input.off('close', inputClosed);
+    input.off('SIGINT', abort);
+    client?.close();
     input.close();
-    client.close();
   }
 }

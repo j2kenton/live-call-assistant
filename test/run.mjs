@@ -212,6 +212,13 @@ if (!hasFfmpeg) {
   await test('phone: a call is transcribed while it is recorded, then marked finished', async () => {
     const data = path.join(tmp, 'phone-data');
     fs.mkdirSync(data);
+    const recentArchive = path.join(rec, 'Call Recent archive_260101_101000.m4a');
+    fs.copyFileSync(sample, recentArchive);
+    fs.utimesSync(recentArchive, new Date(), new Date());
+    const fullRecording = fs.readFileSync(sample);
+    const audio = boxes(fullRecording).find((box) => box.type === 'mdat');
+    const abandoned = path.join(rec, '.pending-123-Call Abandoned_260101_102000.m4a');
+    fs.writeFileSync(abandoned, fullRecording.subarray(0, audio.start + Math.floor(audio.size / 2)));
     const fake = path.join(tmp, 'fake-whisper.mjs');
     fs.writeFileSync(fake, `import fs from 'node:fs';
 const a = process.argv, f = a[a.indexOf('-f') + 1], of = a[a.indexOf('-of') + 1];
@@ -226,21 +233,29 @@ fs.writeFileSync(of + '.json', JSON.stringify({ result: { language: 'he' }, tran
     const langLog = path.join(tmp, 'languages.txt');
     const penv = { ...env, LCA_DATA_DIR: data, FAKE_LANG_LOG: langLog };
     delete penv.LCA_WISPR_DIR;
-    const watcher = spawn(process.execPath, [path.join(ROOT, 'bin', 'phone.mjs')], { env: penv });
-    let log = '';
-    watcher.stdout.on('data', (d) => { log += d; });
-    await new Promise((r) => setTimeout(r, 1500));
     const sim = spawn(process.execPath, [path.join(ROOT, 'bin', 'phone.mjs'), 'simulate', sample, rec, '--speed', '2'], { env: penv });
     let simDone = false;
     const simExit = new Promise((r) => sim.on('exit', () => { simDone = true; r(); }));
+    const simulatedRecordingExists = () => fs.readdirSync(rec).some((name) => name.startsWith('Call simulated_'));
+    for (let i = 0; i < 30 && !simulatedRecordingExists(); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(simulatedRecordingExists(), 'the live recording exists before starting the listener');
+    const watcher = spawn(process.execPath, [path.join(ROOT, 'bin', 'phone.mjs')], { env: penv });
+    const callStateFile = path.join(data, 'phone-live-call.json');
+    let log = '';
+    watcher.stdout.on('data', (d) => { log += d; });
     // While the "call" is still going, the transcript should already have something in it.
     let mid = '';
     while (!simDone && !/piece of/.test(mid)) {
       await new Promise((r) => setTimeout(r, 300));
       mid = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'transcript.mjs'), '600'], { env: penv, encoding: 'utf8' }).stdout;
     }
+    const active = JSON.parse(fs.readFileSync(callStateFile, 'utf8'));
+    assert.equal(active.pid, watcher.pid);
+    assert.ok(active.id);
     await simExit;
     for (let i = 0; i < 20 && !/call over/.test(log); i++) await new Promise((r) => setTimeout(r, 500));
+    assert.deepEqual(JSON.parse(fs.readFileSync(callStateFile, 'utf8')), active);
+    assert.ok(fs.existsSync(path.join(data, 'phone-calls', active.id, 'refined.ndjson')));
     watcher.kill();
     assert.match(mid, /call in progress/);
     assert.match(mid, /Call: piece of \d+s/);
@@ -251,6 +266,8 @@ fs.writeFileSync(of + '.json', JSON.stringify({ result: { language: 'he' }, tran
     assert.equal(langs[0], 'auto');
     assert.ok(langs.length >= 2 && langs.slice(1).every((l) => l === 'he'), `languages asked for: ${langs}`);
     assert.doesNotMatch(log, /Earlier/);                 // recordings from before it started are left alone
+    assert.doesNotMatch(log, /call recording: Call Recent archive/);
+    assert.doesNotMatch(log, /call recording: Call Abandoned/);
     const after = execFileSync(process.execPath, [path.join(ROOT, 'bin', 'transcript.mjs'), '600'], { env: penv, encoding: 'utf8' });
     assert.match(after, /call FINISHED/);
     const secs = [...after.matchAll(/piece of (\d+)s/g)].reduce((t, m) => t + Number(m[1]), 0);
@@ -311,9 +328,16 @@ fs.writeFileSync(of + '.json', JSON.stringify({ result: { language: 'he' }, tran
       assert.match(live('on', 'call-notes'), /Started the phone listener/);
       const pid = Number(fs.readFileSync(pidFile, 'utf8'));
       assert.doesNotMatch(live('on', 'call-notes'), /Started/);          // already running: not started twice
+      const running = () => {
+        try { process.kill(pid, 0); return true; } catch { return false; }
+      };
       process.kill(pid);
-      for (let i = 0; i < 50 && fs.existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 100));
-      assert.ok(!fs.existsSync(pidFile), 'the listener removes its process id when it stops');
+      for (let i = 0; i < 50 && running(); i++) await new Promise((r) => setTimeout(r, 100));
+      assert.ok(!running(), 'the listener exits');
+      if (process.platform !== 'win32') { // Windows terminates the process without running its signal handlers.
+        assert.ok(!fs.existsSync(pidFile), 'the listener removes its process id on graceful exit');
+        assert.ok(!fs.existsSync(path.join(data, 'phone-live-call.json')), 'the listener clears its active state');
+      }
       assert.match(spawnSync(process.execPath, [path.join(ROOT, 'bin', 'live.mjs'), 'check'], { env: penv, encoding: 'utf8' }).stdout,
         /phone listener isn't running/);
     } finally {

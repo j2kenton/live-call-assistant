@@ -213,7 +213,11 @@ async function testCalls(provider, label) {
   };
 
   function launch(...args) {
-    const child = spawn(process.execPath, [commandFor(provider), ...args], { env });
+    return launchWith(commandFor(provider), args);
+  }
+
+  function launchWith(command, args, overrides = {}) {
+    const child = spawn(process.execPath, [command, ...args], { env: { ...env, ...overrides } });
     children.push(child);
     let output = '';
     child.stdout.on('data', (chunk) => { output += chunk; });
@@ -229,10 +233,10 @@ async function testCalls(provider, label) {
     return { child, closed, waitFor, output: () => output };
   }
 
-  function append(meeting, text) {
-    fs.mkdirSync(path.join(meetings, meeting), { recursive: true });
-    fs.appendFileSync(path.join(meetings, meeting, 'live.ndjson'), JSON.stringify({
-      text, startEpochMs: Date.now(), speaker: { source: 'system' },
+  function append(meeting, text, directory = meetings, speaker = { source: 'system' }) {
+    fs.mkdirSync(path.join(directory, meeting), { recursive: true });
+    fs.appendFileSync(path.join(directory, meeting, 'live.ndjson'), JSON.stringify({
+      text, startEpochMs: Date.now(), speaker,
     }) + '\n');
   }
 
@@ -284,6 +288,79 @@ async function testCalls(provider, label) {
     notesCall.child.stdin.write('off\n');
     assert.equal(await notesCall.closed, 0);
     console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, and notes`);
+
+    if (provider !== 'claude') {
+      const shared = commandFor('call');
+      const phone = { LCA_SOURCE: 'phone' };
+      const phoneCalls = path.join(data, 'phone-calls');
+      const phoneSpeaker = { source: 'system', name: 'Call' };
+      const publish = (id) => fs.writeFileSync(path.join(data, 'phone-live-call.json'), JSON.stringify({ pid: process.pid, id }));
+      fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
+        settleSeconds: 0, launcher: { provider, skill: 'call-coach', mode: 'full', coachingTopic: 'Coding' },
+      }));
+      append('archived', 'An old unfinished transcript must stay local', phoneCalls, phoneSpeaker);
+
+      const stopped = launchWith(shared, ['check'], phone);
+      assert.equal(await stopped.closed, 0);
+      assert.match(stopped.output(), /Start the phone listener in native Termux/);
+
+      fs.writeFileSync(path.join(data, 'phone-listener.pid'), String(process.pid));
+      publish(null);
+      const ready = launchWith(shared, ['check'], phone);
+      assert.equal(await ready.closed, 0);
+      assert.match(ready.output(), /Phone listener is ready/);
+      assert.doesNotMatch(ready.output(), /Wispr|active transcript/);
+
+      publish('deleted');
+      const cancelled = launchWith(shared, [], phone);
+      await cancelled.waitFor(/Waiting for a recorded phone call/);
+      cancelled.child.stdin.end('off\n');
+      assert.equal(await cancelled.closed, 0, cancelled.output());
+      assert.doesNotMatch(cancelled.output(), /Starting .*call-coach/);
+
+      const mobile = launchWith(shared, [], phone);
+      await mobile.waitFor(/Waiting for a recorded phone call/);
+      assert.doesNotMatch(mobile.output(), /Starting .*call-coach/);
+      append('current', 'First mobile coaching line', phoneCalls, phoneSpeaker);
+      publish('current');
+      const checkCall = launchWith(shared, ['check'], phone);
+      assert.equal(await checkCall.closed, 0);
+      assert.match(checkCall.output(), /Phone has an active transcript/);
+      await mobile.waitFor(/"kind":"speech".*"coachingTopic":"Coding"/);
+      mobile.child.stdin.write('What should I practise?\n');
+      await mobile.waitFor(/"kind":"request".*Call: First mobile coaching line/);
+      append('archived', 'A newer archived update must stay local', phoneCalls, phoneSpeaker);
+      append('current', 'Final mobile coaching line', phoneCalls, phoneSpeaker);
+      fs.writeFileSync(path.join(phoneCalls, 'current', 'refined.ndjson'), '');
+      assert.equal(await mobile.closed, 0, mobile.output());
+      assert.match(mobile.output(), /The phone call ended/);
+      assert.match(mobile.output(), /"kind":"recap".*Final mobile coaching line/);
+      assert.doesNotMatch(mobile.output(), /must stay local/);
+
+      const rapid = launchWith(shared, [], phone);
+      await rapid.waitFor(/Waiting for a recorded phone call/);
+      append('rapid', 'A short mobile call ended between polls', phoneCalls, phoneSpeaker);
+      fs.writeFileSync(path.join(phoneCalls, 'rapid', 'refined.ndjson'), '');
+      publish('rapid');
+      await rapid.waitFor(/"kind":"recap".*A short mobile call ended between polls/);
+      assert.equal(await rapid.closed, 0, rapid.output());
+      assert.doesNotMatch(rapid.output(), /Final mobile coaching line/);
+
+      const review = launchWith(commandFor(provider), ['call-coach', 'review'], phone);
+      await review.waitFor(/Waiting for a recorded phone call/);
+      append('quiet', 'Private review-only practice', phoneCalls, phoneSpeaker);
+      publish('quiet');
+      await review.waitFor(/Review mode is ready/);
+      review.child.stdin.write('switch to Hebrew\n');
+      await review.waitFor(/Phone transcription language is now he/);
+      assert.equal(JSON.parse(fs.readFileSync(path.join(data, 'phone-language.json'), 'utf8')).language, 'he');
+      assert.doesNotMatch(review.output(), /Private review-only practice/);
+      review.child.stdin.write('off\n');
+      assert.equal(await review.closed, 0, review.output());
+      assert.match(review.output(), /"kind":"recap".*Private review-only practice/);
+      assert.doesNotMatch(review.output(), /"kind":"(?:speech|request)"/);
+      console.log(`ok - ${label} phone wait, active-call selection, live cues, language switch, and recap`);
+    }
   } finally {
     for (const child of children) {
       if (child.exitCode === null && child.signalCode === null) child.stdin.end();

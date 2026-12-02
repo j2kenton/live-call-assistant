@@ -37,6 +37,8 @@ const DEFAULTS = {
 export const PHONE_DIR = path.join(DATA_DIR, 'phone-calls');
 // The phone listener (bin/phone.mjs) writes its process id here while it runs.
 export const PHONE_PID_FILE = path.join(DATA_DIR, 'phone-listener.pid');
+// The listener publishes its current or most recently finished call. Manual transcriptions stay out of it.
+export const PHONE_CALL_STATE_FILE = path.join(DATA_DIR, 'phone-live-call.json');
 
 // The running phone listener's process id, or null.
 export function phoneListenerPid() {
@@ -44,6 +46,17 @@ export function phoneListenerPid() {
     const pid = Number(fs.readFileSync(PHONE_PID_FILE, 'utf8'));
     process.kill(pid, 0);
     return pid;
+  } catch { return null; }
+}
+
+export function phoneCallState() {
+  try {
+    const { pid, id } = JSON.parse(fs.readFileSync(PHONE_CALL_STATE_FILE, 'utf8'));
+    if (pid !== phoneListenerPid() || !pid) return null;
+    if (id === null) return { pid, file: null };
+    if (typeof id !== 'string' || !id || id === '.' || id === '..' || id !== path.basename(id)) return null;
+    const file = path.join(PHONE_DIR, id, 'live.ndjson');
+    return { pid, file: fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? file : null };
   } catch { return null; }
 }
 
@@ -98,6 +111,10 @@ export function startSaveLog() {
 
 // Set during a call (`node bin/phone.mjs language en`) to change the current call's language.
 export const PHONE_LANGUAGE_FILE = path.join(DATA_DIR, 'phone-language.json');
+export function setPhoneLanguage(language) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(PHONE_LANGUAGE_FILE, JSON.stringify({ language, at: Date.now() }) + '\n');
+}
 // Each contact's language, learned from their calls (bin/phone.mjs).
 export const PHONE_LANGUAGES_FILE = path.join(DATA_DIR, 'phone-languages.json');
 
