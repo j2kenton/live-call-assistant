@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 import { callInstructions, callNotesDir, coachStoriesDir } from './call-skills.mjs';
 import { DATA_DIR } from './lib.mjs';
 import { requireProviderCommand } from './provider-command.mjs';
-import { readReferences, relevantReferences } from './reference-files.mjs';
+import { readReferences, relevantReferences, relevantStories } from './reference-files.mjs';
 
 export class ClaudeClient {
   #cwd;
@@ -76,9 +76,9 @@ export class ClaudeClient {
     });
   }
 
-  update(update) {
+  update(update, storyContext) {
     const output = { event: 'live_call_update', ...update };
-    if (this.#stories) output.stories = relevantReferences(this.#stories, update);
+    if (this.#stories) output.stories = relevantStories(this.#stories, update, { storyContext });
     if (this.#notes) output.notes = relevantReferences(this.#notes, update);
     return this.ask(JSON.stringify(output));
   }

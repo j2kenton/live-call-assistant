@@ -52,6 +52,7 @@ Read each new piece of the transcript as a coach would, and speak up only when i
 - Name the pattern or approach (`A stack: this is DFS, so it finds a path, not the shortest.`), a hint that unblocks them, or a likely next question.
 - **Unfamiliar concepts**, especially when the profile says where the user's background is thinner (for example backend concepts for a front-end engineer): explain them through what the user already knows, in one line, then what to say.
 - Correct a slip before it costs them (`Hash set lookup is O(1), not linear.`).
+- When the interviewer asks for another behavioral example, use the preceding question to interpret what they want. Suggest one relevant prepared story the candidate has yet to tell. Skip stories already described on this call, even under a different title. If the available stories offer no suitable alternative, say so briefly and give one cue to help the candidate recall another experience.
 
 **light** doesn't give answers or hints: the mock should still show what the user can do on their own. If they ask for a hint (a short message), give one.
 
@@ -76,10 +77,10 @@ Run `node "{{LCA}}/bin/live.mjs" off`. Then read the whole call (`node "{{LCA}}/
 
 **After a coaching call** (not a mock), leave out "To improve" and "Where the coaching carried them": a coaching call isn't an evaluation, and talking loosely, being flexible about scheduling or sharing doubts is what it's for. Debrief what the coach taught, what was agreed or booked, what the coach owes, and next steps.
 
-Keep it to a screen. If the call produced a lesson worth keeping for future practice, end with a brief **Suggested updates** section. Offer a specific edit and its destination.
+Keep it to a screen. If the call produced a lesson worth keeping or a detail worth checking, end with a brief **Suggested updates** section. Give the destination for any proposed edit.
 
 - **Private topic notes.** Put personal practice cues and coaching preferences in the selected topic's private reference. For a general coaching session, suggest the private profile for feedback that has come up more than once.
-- **Private story bank.** Put a verified correction or new detail about a personal example in the existing story. Name the source file when it is known. Ask where the notes are kept if the destination is unclear.
+- **Private story bank.** Put a verified correction or new detail about a personal example in the existing story. Name the source file when it is known. Ask where the notes are kept if the destination is unclear. If a behavioral follow-up exposed a material detail the candidate could not recall, or the transcript and story disagree, include a concrete question in **Suggested updates**. Name the story and, when helpful, the point in the call. Flag the uncertainty for the user to verify before proposing a factual edit. Limit this to the one or two checks that would most improve the next practice attempt.
 - **Possible public contribution.** Offer this only when there is a clear improvement to a general coaching guide or a useful new interview style. Describe the technique in fresh language and illustrate it with a fictional example. Keep the recap, quotes, personal details, real interview questions, and private materials out of the contribution.
 
 Keep the debrief read-only. When the user asks to apply a follow-up, use an editing session with access to its destination.

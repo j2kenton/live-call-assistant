@@ -25,6 +25,10 @@ function responseFor(update, text) {
 }
 
 function checkCoachingGuide(instructions, update) {
+  if (instructions.includes('# Call Coach')) {
+    assert.match(instructions, /already described on this call/);
+    assert.match(instructions, /Flag the uncertainty for the user to verify/);
+  }
   const headings = {
     coding: '# Coding interview coaching',
     'product architecture': '# Product architecture and system design coaching',
@@ -288,6 +292,37 @@ async function testCalls(provider, label) {
     notesCall.child.stdin.write('off\n');
     assert.equal(await notesCall.closed, 0);
     console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, and notes`);
+
+    fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
+      settleSeconds: 0,
+      launcher: { provider, skill: 'call-coach', mode: 'full', coachingTopics: [{ name: 'Behavioral', referencePath: coachStories }] },
+    }));
+    for (const topic of ['General', 'Behavioral']) {
+      const meeting = 'follow-up-' + topic;
+      const earlierQuestion = 'Describe a project involving asteroids and meteorites.';
+      const followUp = 'Can you give me a different example?';
+      append(meeting, earlierQuestion);
+      const call = topic === 'Behavioral'
+        ? launchWith(commandFor('call'), ['--topic', topic])
+        : launch('call-coach', 'full');
+      await call.waitFor(/"kind":"speech".*Describe a project/);
+      append(meeting, 'My first project was the fictional behavioral story.', meetings, { source: 'mic' });
+      await call.waitFor(/"kind":"speech".*first project/);
+      append(meeting, followUp);
+      await call.waitFor(/"kind":"speech".*different example/);
+      const update = call.output().split(/\r?\n/).filter((line) => line.startsWith('{')).map((line) => JSON.parse(line))
+        .find((entry) => entry.kind === 'speech' && entry.transcript.includes(followUp));
+      const references = topic === 'Behavioral' ? update.references : update.stories;
+      assert.deepEqual(references, [
+        { name: 'Synthetic Story.md', text: 'Fictional behavioral story' },
+        { name: 'Irrelevant Orbit.md', text: 'Asteroids and meteorites.' },
+      ]);
+      assert.ok(!update.transcript.includes(earlierQuestion));
+      assert.ok(!Object.hasOwn(update, 'storyContext'));
+      call.child.stdin.write('off\n');
+      assert.equal(await call.closed, 0, call.output());
+    }
+    console.log('ok - ' + label + ' short follow-ups retrieve stories from earlier interviewer context');
 
     if (provider !== 'claude') {
       const shared = commandFor('call');

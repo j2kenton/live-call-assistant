@@ -30,7 +30,7 @@ Your choices and reference locations are stored under `launcher` in `~/.live-cal
 
 ## After a coaching call
 
-The debrief can suggest a small update worth keeping. For a personal practice cue, ask an editing session to update that topic’s private Markdown reference. Use `npm run call -- check --topic "Product architecture"` with the topic name to find the configured location. For new details about an existing behavioral example, update your private story bank so the next mock can use them.
+The debrief can suggest a small update worth keeping. For a personal practice cue, ask an editing session to update that topic’s private Markdown reference. Use `npm run call -- check --topic "Product architecture"` with the topic name to find the configured location. For new details about an existing behavioral example, update your private story bank so the next mock can use them. If a detail was unclear or conflicted with a prepared story, the debrief can name what to verify first. In full mode, when you’re asked for another example, Call Coach looks for a relevant story you haven’t already told on that call.
 
 You can also propose a general coaching improvement or a new interview guide. Turn the idea into a separate, public-safe contribution with original wording and an invented example. [Coaching contribution guidance](../CONTRIBUTING.md)
 

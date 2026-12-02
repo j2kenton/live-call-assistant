@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { callInstructions, callNotesDir, coachStoriesDir } from './call-skills.mjs';
 import { requireProviderCommand } from './provider-command.mjs';
-import { readReferences, relevantReferences } from './reference-files.mjs';
+import { readReferences, relevantReferences, relevantStories } from './reference-files.mjs';
 
 export class CodexClient {
   #child;
@@ -63,9 +63,9 @@ export class CodexClient {
     return this.#runTurn({ input: [{ type: 'text', text }] });
   }
 
-  update(update) {
+  update(update, storyContext) {
     const output = { ...update };
-    if (this.#coachStories) output.stories = relevantReferences(this.#coachStories, update);
+    if (this.#coachStories) output.stories = relevantStories(this.#coachStories, update, { storyContext });
     if (this.#notes) output.notes = relevantReferences(this.#notes, update);
     return this.#runTurn({ input: [], toolOutput: { name: 'live_call_update', output: JSON.stringify(output) } });
   }

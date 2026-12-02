@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { clearLine, createInterface, cursorTo } from 'node:readline';
 import { selection, skills, stopRequested } from './call-skills.mjs';
 import { config, HOME, languageRequest, phoneCallState, phoneListenerPid, setPhoneLanguage, startPhoneListener, wisprDir } from './lib.mjs';
-import { readReferences, relevantReferences } from './reference-files.mjs';
+import { readReferences, relevantReferences, relevantStories } from './reference-files.mjs';
 import { latestTranscript, readEntries, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
 
 export async function launch({ name, script, Client, args = process.argv.slice(2), coachingTopic, terminalInput }) {
@@ -120,16 +120,25 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
     } else {
       if (!stop) show(mode === 'review' ? 'Review mode is ready. Type off to finish.' :
         'Listening. Type a character or hint for help, or off to finish.');
-      const send = async (kind, entries, hint = '') => {
+      const behavioralTopic = coachingTopic?.name.toLowerCase() === 'behavioral';
+      const hasStoryReferences = coachingTopic ? behavioralTopic && topicReferences.length > 0 : Boolean(process.env.LCA_COACH_STORIES_DIR?.trim());
+      let entries = [];
+      const send = async (kind, transcriptEntries, hint = '') => {
         const maxChars = kind === 'recap' ? 60_000 : 16_000;
-        const transcript = renderEntries(entries, settings);
+        const transcript = renderEntries(transcriptEntries, settings);
         const excerpt = transcript.length > maxChars ? `[Earlier speech omitted]\n${transcript.slice(-maxChars)}` : transcript;
         const update = { kind, mode, hint, transcript: excerpt };
+        const storyContext = kind !== 'recap' && mode === 'full' && hasStoryReferences
+          ? renderEntries(recentEntries(entries, 300).filter((entry) => entry.speaker.source !== 'mic'), settings).slice(-4000)
+          : '';
         if (coachingTopic) {
           update.coachingTopic = coachingTopic.name;
-          update.references = relevantReferences(topicReferences, update, { includeSingleReference: true });
+          const options = { includeSingleReference: true };
+          update.references = behavioralTopic
+            ? relevantStories(topicReferences, update, { ...options, storyContext })
+            : relevantReferences(topicReferences, update, options);
         }
-        const answer = await client.update(update);
+        const answer = await client.update(update, storyContext);
         if (answer && !aborted && (!stop || kind === 'recap') && !/^(?:Listening(?:…|\.{3})?|·)$/i.test(answer)) {
           show(answer);
         }
@@ -137,7 +146,6 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
       const endsAt = Date.now() + settings.maxAgeHours * 3_600_000;
       const canRecap = selected.some((name) => name === 'call-coach' || name === 'call-negotiate');
       const jokesOnly = selected.length === 1 && selected[0] === 'call-jokes';
-      let entries = [];
       let cursor = 0;
       let lastUpdate = Date.now();
       let nextJoke = lastUpdate + 45_000;
