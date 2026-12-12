@@ -34,6 +34,12 @@ Live mode can run several skills together, for example `node "<LCA>/bin/live.mjs
 - **Playful skills come last.** Only suggest a joke when nothing else needs answering.
 - **Stopping:** "off" (or any active skill's name followed by "off") switches them all off.
 
+## Read a transcript after the call
+
+Run `node bin/transcript.mjs --review` for the latest recording. For an earlier call, run `node bin/transcript.mjs --list` and then `node bin/transcript.mjs --meeting <id>` with its exact ID. The list shows the newest transcript updates first, with their times in UTC.
+
+Review and launcher debriefs use Wispr's refined text when it is available. They match speakers using recording timestamps and shared phrases, and leave uncertain speakers numbered. Refined timestamps are elapsed time from the start of the recording. While refinement is pending, and for Android recordings with no refined text, review uses the live transcript.
+
 ## Output of `transcript.mjs`
 
 ```

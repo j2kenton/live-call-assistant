@@ -66,6 +66,59 @@ await test('transcript: --wait with nothing new times out cleanly', () => {
   assert.match(out, /nothing new in 2s/);
 });
 
+await test('transcript: list and review archived meetings with refined text and safe speaker labels', () => {
+  const archived = path.join(env.LCA_WISPR_DIR, 'archived');
+  fs.mkdirSync(archived);
+  const old = Date.now() - 2 * 24 * 60 * 60 * 1000;
+  const raw = path.join(archived, 'live.ndjson');
+  const entries = [
+    [1000, 2100, 'system', 2, 'How does the library work'],
+    [5000, 6200, 'mic', 1, 'It checks books out'],
+    [10_000, 11_200, 'mic', 1, 'Both people overlap here'],
+    [10_000, 11_200, 'system', 2, 'Two voices at the same time'],
+    [17_000, 18_200, 'mic', 1, 'The requested book is ready'],
+    [23_000, 24_500, 'mic', 1, 'I was working on the catalog'],
+    [28_000, 29_200, 'system', 2, 'Where can we pick up the book'],
+  ].map(([start, end, source, id, text]) => ({
+    text, speaker: { source, id }, startRecordingMs: start, endRecordingMs: end,
+    startEpochMs: old + start, endEpochMs: old + end,
+  }));
+  fs.writeFileSync(raw, entries.map((entry) => JSON.stringify(entry)).join('\n'));
+  fs.utimesSync(raw, old / 1000, old / 1000);
+  const refinement = path.join(archived, 'refined.ndjson');
+  const refined = [
+    ['00:01', 1, 'How does the library work?'],
+    ['00:05', 2, 'It checks books out.'],
+    ['00:10', 4, 'We both started speaking.'],
+    ['00:17', 3, 'The requested book is ready.'],
+    ['00:23', 1, 'Where can we pick up the book?'],
+  ].map(([timestamp, id, text]) => JSON.stringify({ timestamp, text, speaker: { id, source: 'refined' } }));
+  fs.writeFileSync(refinement, refined.join('\n'));
+
+  const meetings = run('transcript.mjs', ['--list']).trim().split(/\r?\n/);
+  assert.match(meetings[0], /^abc\t.*\tin progress$/);
+  assert.match(meetings[1], /^archived\t.*Z\tfinished$/);
+  const latest = run('transcript.mjs', ['--review']);
+  assert.match(latest, /# meeting abc, in progress \(live transcript\)/);
+  assert.match(latest, /Them: Hi there/);
+  const review = run('transcript.mjs', ['--meeting', 'archived']);
+  assert.match(review, /# meeting archived, finished \(refined transcript\)/);
+  assert.match(review, /\[00:01\] Them: How does the library work\?/);
+  assert.match(review, /\[00:05\] You: It checks books out\./);
+  assert.match(review, /\[00:10\] Speaker 4: We both started speaking\./);
+  assert.match(review, /\[00:17\] You: The requested book is ready\./);
+  assert.match(review, /\[00:23\] Them: Where can we pick up the book\?/);
+  assert.doesNotMatch(review, /WARNING|# cursor|Hi there/);
+
+  fs.writeFileSync(refinement, '{unfinished');
+  const fallback = run('transcript.mjs', ['--meeting', 'archived']);
+  assert.match(fallback, /# meeting archived, finished \(live transcript\)/);
+  assert.match(fallback, /Them: How does the library work/);
+  const failed = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'transcript.mjs'), '--meeting', '../archived'], { env, encoding: 'utf8' });
+  assert.equal(failed.status, 2);
+  assert.match(failed.stderr, /was not found.*--list/);
+});
+
 await test('hook: silent when live mode is off', () => {
   assert.equal(hook('x'), '');
 });

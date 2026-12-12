@@ -276,6 +276,20 @@ async function testCalls(provider, label) {
     assert.match(review.output(), /"kind":"recap".*Review-only words/);
     assert.doesNotMatch(review.output(), /"kind":"(?:request|speech)"/);
 
+    append('refinement', 'A rough interview question', meetings, { source: 'system', id: 2 });
+    const refinementFolder = path.join(meetings, 'refinement');
+    const refinedLive = path.join(refinementFolder, 'live.ndjson');
+    const rawEntry = JSON.parse(fs.readFileSync(refinedLive, 'utf8'));
+    fs.writeFileSync(refinedLive, JSON.stringify({ ...rawEntry, startRecordingMs: 0, endRecordingMs: 1500 }) + '\n');
+    const refined = launch('call-coach', 'review');
+    await refined.waitFor(/Review mode is ready/);
+    fs.writeFileSync(path.join(refinementFolder, 'refined.ndjson'), JSON.stringify({
+      timestamp: '00:00', text: 'A refined interview question?', speaker: { source: 'refined', id: 1 },
+    }) + '\n');
+    assert.equal(await refined.closed, 0, refined.output());
+    assert.match(refined.output(), /"kind":"recap".*Them: A refined interview question\?/);
+    assert.doesNotMatch(refined.output(), /rough interview question/);
+
     const practice = launch('call-negotiate', 'practice');
     await practice.waitFor(/Start the call-negotiate practice workflow/);
     practice.child.stdin.write('Try another offer.\n');

@@ -15,10 +15,31 @@
 // speech. "mic" lines are you; "system" lines are everyone else on the call. On a phone (source
 // 'phone'), bin/phone.mjs writes the same layout from the phone's call recordings (docs/phone.md).
 import { config, phoneListenerPid, transcriptDir, wisprCandidates } from './lib.mjs';
-import { latestTranscript, readEntries, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
+import { latestTranscript, listTranscripts, readEntries, readReviewTranscript, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
 
 const cfg = config();
 const args = process.argv.slice(2);
+const usage = 'Usage:\n' +
+  '  node bin/transcript.mjs [seconds]\n' +
+  '  node bin/transcript.mjs --wait [seconds] --after N [--min S]\n' +
+  '  node bin/transcript.mjs --list\n' +
+  '  node bin/transcript.mjs --review\n' +
+  '  node bin/transcript.mjs --meeting <id>';
+if (args.includes('--help')) {
+  console.log(usage);
+  process.exit(0);
+}
+const listMode = args.includes('--list');
+const reviewMode = args.includes('--review');
+const meetingIndex = args.indexOf('--meeting');
+const meetingId = meetingIndex >= 0 ? args[meetingIndex + 1] : undefined;
+const reviewRequested = reviewMode || meetingIndex >= 0;
+const expectedLength = Number(listMode) + Number(reviewMode) + (meetingIndex >= 0 ? 2 : 0);
+if ((listMode || reviewRequested) && (args.length !== expectedLength || (listMode && reviewRequested) ||
+    (meetingIndex >= 0 && (!meetingId || meetingId.startsWith('--'))))) {
+  console.error(usage);
+  process.exit(1);
+}
 const flag = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? Number(args[i + 1]) : null;
@@ -44,7 +65,20 @@ if (!root) {
 const newest = () => latestTranscript(root);
 const render = (entries) => renderEntries(entries, cfg);
 
-const start = newest();
+if (listMode) {
+  const meetings = listTranscripts(root);
+  if (!meetings.length) console.log('No recorded meetings found.');
+  for (const { id, f, mtime } of meetings) {
+    console.log(`${id}\t${new Date(mtime).toISOString()}\t${transcriptFinished(f) ? 'finished' : 'in progress'}`);
+  }
+  process.exit(0);
+}
+
+const start = meetingId ? listTranscripts(root).find(({ id }) => id === meetingId) : newest();
+if (meetingId && !start) {
+  console.error(`Meeting ${JSON.stringify(meetingId)} was not found. Use --list to see available meeting IDs.`);
+  process.exit(2);
+}
 if (!start) {
   console.log(phone
     ? `NO_TRANSCRIPT: no phone calls transcribed yet. ${listening ? 'Is the phone recording calls?' : `And ${notListening}.`}`
@@ -53,6 +87,13 @@ if (!start) {
 }
 const inProgress = !transcriptFinished(start.f);
 const ageS = Math.round((Date.now() - start.mtime) / 1000);
+
+if (reviewRequested) {
+  const { entries, source } = readReviewTranscript(start.f);
+  console.log(`# meeting ${start.id}, ${inProgress ? 'in progress' : 'finished'} (${source} transcript)`);
+  console.log(entries.length ? render(entries) : '[no speech in this meeting]');
+  process.exit(0);
+}
 
 if (!waitMode) {
   console.log(`# call ${inProgress ? 'in progress' : 'FINISHED'}, last written ${ageS}s ago` +

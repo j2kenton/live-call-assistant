@@ -3,7 +3,7 @@ import { clearLine, createInterface, cursorTo } from 'node:readline';
 import { selection, skills, stopRequested } from './call-skills.mjs';
 import { config, HOME, languageRequest, phoneCallState, phoneListenerPid, setPhoneLanguage, startPhoneListener, wisprDir } from './lib.mjs';
 import { readReferences, relevantReferences, relevantStories } from './reference-files.mjs';
-import { latestTranscript, readEntries, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
+import { latestTranscript, readEntries, readReviewTranscript, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
 
 export async function launch({ name, script, Client, args = process.argv.slice(2), coachingTopic, terminalInput }) {
   if (args.includes('--help') || !args.length) {
@@ -170,7 +170,7 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
           stop = true;
           if (reason) show(reason);
           if (canRecap) {
-            if (stats?.isFile()) entries = readEntries(meeting);
+            if (stats?.isFile()) entries = readReviewTranscript(meeting).entries;
             if (entries.length) await send('recap', entries);
           }
           break;

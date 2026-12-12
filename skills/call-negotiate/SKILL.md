@@ -99,7 +99,7 @@ Practice is for building skill, so explaining is welcome here. Keep each turn of
 
 ## Stop (`off`) and recap
 
-Run `node "{{LCA}}/bin/live.mjs" off`. Then read the whole call (`node "{{LCA}}/bin/transcript.mjs" 99999`) and recap:
+Run `node "{{LCA}}/bin/live.mjs" off`. Read the latest call with `node "{{LCA}}/bin/transcript.mjs" --review`. If recapping an earlier call, use `--list` to identify it and `--meeting <id>` to read it. Then recap:
 
 - **Where it landed:** each term that came up (base, bonus, equity, scheduled increase, review date, title, start date, leave, remote days, price, scope, timeline), with what was agreed, offered or left open, in the numbers actually said.
 - **Commitments and next steps:** who does what by when, and what needs written confirmation. Flag any "yes" that may not hold.

@@ -16,6 +16,7 @@ Use a short cue when the candidate can act on it. In light mode, prompt the next
 - The candidate starts coding while duplicate behavior is unclear. “Ask how to handle two entries with the same key.”
 - A proposed loop repeatedly scans a growing collection. “How much work does that scan add across the whole input?”
 - An AI edit changes ordering. “Trace one input through the new code and check whether it still preserves the promised order.”
+- The candidate adds an edge case. “Show that your new test fails first, then run it with the cases that already passed.”
 - A test fails. “Find the first point where expected and actual state diverge.”
 
 ## Debrief

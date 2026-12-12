@@ -199,6 +199,9 @@ The example skills, [call-notes](skills/call-notes/SKILL.md), [call-research](sk
 | `node bin/new-skill.mjs <name>` | Start a new skill from the template. |
 | `node bin/transcript.mjs [seconds]` | Print the last N seconds of the transcript (default 300). |
 | `node bin/transcript.mjs --wait 120 --after N` | Wait for new speech after line N. See [docs/listening.md](docs/listening.md). |
+| `node bin/transcript.mjs --list` | List meeting IDs, last transcript updates in UTC, and recording status. |
+| `node bin/transcript.mjs --review` | Read the full latest transcript for a debrief. |
+| `node bin/transcript.mjs --meeting <id>` | Read the full transcript for a specific meeting from the list. |
 | `node bin/phone.mjs` | On an Android phone: transcribe calls as they're recorded. See [docs/phone.md](docs/phone.md). |
 | `node bin/save-log.mjs show` | When Wispr Flow wrote the transcript during recent calls: each write, how many lines, and how far behind speech. Recorded while live mode is on. |
 

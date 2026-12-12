@@ -68,7 +68,7 @@ Format, at most about six lines, newest first:
 
 ## Stop (`off`) and debrief
 
-Run `node "{{LCA}}/bin/live.mjs" off`. Then read the whole call (`node "{{LCA}}/bin/transcript.mjs" 99999`) and debrief:
+Run `node "{{LCA}}/bin/live.mjs" off`. Read the latest call with `node "{{LCA}}/bin/transcript.mjs" --review`. If debriefing an earlier call, use `--list` to identify it and `--meeting <id>` to read it. Then debrief:
 
 - **What went well:** specific moments, with what made them good.
 - **To improve:** the two or three that matter most, each with what to do instead next time. Include what the interviewer said in their feedback, if they gave it.
