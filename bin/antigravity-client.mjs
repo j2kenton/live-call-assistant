@@ -56,8 +56,10 @@ function prepareWorkspace(workspace, repo, selected, coachingGuide) {
   const notes = sourceNotes && path.join(data, 'call-notes');
   const stagedStories = sourceStories ? copyReferences(sourceStories, coachStories) : [];
   const stagedNotes = sourceNotes ? copyReferences(sourceNotes, notes) : [];
+  const repoProfile = path.join(DATA_DIR, 'coaching-references', 'coach.md');
+  const profileSource = fs.existsSync(repoProfile) ? repoProfile : path.join(DATA_DIR, 'coach.md');
   const stagedCoachProfile = selected.includes('call-coach')
-    ? [copyReference(path.join(DATA_DIR, 'coach.md'), path.join(data, 'coach.md'), true)].filter(Boolean)
+    ? [copyReference(profileSource, path.join(data, 'coach.md'), true)].filter(Boolean)
     : [];
   const stagedNegotiateGuides = [];
   let stagedNegotiateResources = [];

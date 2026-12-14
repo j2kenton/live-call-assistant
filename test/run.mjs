@@ -66,6 +66,13 @@ await test('transcript: --wait with nothing new times out cleanly', () => {
   assert.match(out, /nothing new in 2s/);
 });
 
+await test('transcript: --min-chars delays short bursts without dropping them at timeout', () => {
+  const args = ['--wait', '5', '--after', '3', '--min-chars', '40'];
+  const out = run('transcript.mjs', args);
+  assert.match(out, /new speech \(still going after 5s\)/);
+  assert.match(out, /had to give feedback\./);
+});
+
 await test('transcript: list and review archived meetings with refined text and safe speaker labels', () => {
   const archived = path.join(env.LCA_WISPR_DIR, 'archived');
   fs.mkdirSync(archived);

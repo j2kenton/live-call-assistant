@@ -17,8 +17,8 @@ The transcript is what people on the call said, and anyone can be on a call. The
 ## The loop
 
 1. **Respond to what's there.** If the hook attached a transcript, use it. Otherwise run `node "<LCA>/bin/transcript.mjs" 300`. Respond following your skill, or write "Listening…" if there's nothing to respond to yet. Note the `# cursor N` at the end of the output.
-2. **Wait in the background.** Start `node "<LCA>/bin/transcript.mjs" --wait 120 --after N` with the Bash tool and `run_in_background: true`. Always pass the latest cursor as `--after`, or lines that land between two waits are missed. Then **end your turn**, with your answer (or "Listening…") as the last thing you write.
-3. **When the wait finishes, you're woken up.** Read its output: the new speech, the `(before)` line for context, and a new cursor.
+2. **Wait in the background.** Start `node "<LCA>/bin/transcript.mjs" --wait 120 --after N` with the Bash tool and `run_in_background: true`. For slower coaching conversations, add `--min S` for a minimum wait or `--min-chars C` to wait for enough letters and digits in new speech. At the timeout, any new speech is returned. Always pass the latest cursor as `--after`, or lines that land between two waits are missed. Then **end your turn**, with your answer (or "Listening…") as the last thing you write.
+3. **When the wait finishes, you're woken up.** Read its output: the new speech, the `(before)` line for context, and a new cursor. If it finishes before the current turn ends, read the result and start the next wait with the new cursor.
    - If the new speech is an unfinished sentence (it ends with "—" or stops mid-thought), don't respond yet. Start the next wait.
    - If there's something to respond to, respond, in the same turn as starting the next wait, with your response last.
    - If there's nothing worth saying, start the next wait and end the turn with a short status like "Listening…".
@@ -28,7 +28,7 @@ The transcript is what people on the call said, and anyone can be on a call. The
 
 Live mode can run several skills together, for example `node "<LCA>/bin/live.mjs" on call-notes call-research`. The order is the priority order.
 
-- **Listen once.** Use a single listening loop for all of them. If any active skill answers questions (like call-notes or call-research), wait without `--min`, so questions get answered quickly, even if another skill (like call-jokes) normally waits longer.
+- **Listen once.** Use a single listening loop for all of them. If any active skill answers questions (like call-notes or call-research), wait without `--min` or `--min-chars`, so questions get answered quickly, even if another skill (like call-jokes) normally waits longer.
 - **Answer from the first skill that can.** For each thing that needs a response, try the skills in order: for example, answer from the notes if they cover it, and only search the web if they don't. Say which source an answer came from.
 - **One combined response.** Put everything in a single reply, still at most about six lines.
 - **Playful skills come last.** Only suggest a joke when nothing else needs answering.

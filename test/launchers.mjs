@@ -199,7 +199,9 @@ async function testCalls(provider, label) {
   const children = [];
   fs.mkdirSync(data);
   fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ settleSeconds: 0 }));
-  fs.writeFileSync(path.join(data, 'coach.md'), 'Fictional coaching profile');
+  fs.writeFileSync(path.join(data, 'coach.md'), 'Older fictional coaching profile');
+  fs.mkdirSync(path.join(data, 'coaching-references'));
+  fs.writeFileSync(path.join(data, 'coaching-references', 'coach.md'), 'Fictional coaching profile');
   fs.mkdirSync(path.join(data, 'negotiate'));
   fs.writeFileSync(path.join(data, 'negotiate', 'prep.md'), 'Fictional negotiation prep');
   const coachStories = path.join(root, 'stories');

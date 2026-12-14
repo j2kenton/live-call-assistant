@@ -10,13 +10,13 @@ The user is in a **practice or mock interview** and wants a coach listening in: 
 **Practice only.** Using live help in a real interview usually breaks the rules. If the call sounds like a real one (not a mock, a practice session or a coaching call), say so once and suggest `review` mode, which stays silent until the end.
 
 - **live-call-assistant:** `{{LCA}}`
-- **The user's profile (optional):** `~/.live-call-assistant/coach.md`: their background, target role, what past feedback said to work on, and how they like to be coached. The format is in `{{LCA}}/skills/call-coach/profile-example.md`. Without it, coach from what you see.
+- **Optional coaching profile.** Read `~/.live-call-assistant/coaching-references/coach.md` if present, otherwise `~/.live-call-assistant/coach.md`. The profile gives background, target role, prior feedback and coaching preferences. The format is in `{{LCA}}/skills/call-coach/profile-example.md`.
 
 ## Start (`/call-coach [light | full | review]`)
 
 1. Pick the mode from the words after `/call-coach` (default **light**). Mode words aren't skill names: leave them out of the next command.
 2. Run `node "{{LCA}}/bin/live.mjs" on call-coach`, plus any other skills the user named, in their order (for example `/call-coach full call-research` → `on call-coach call-research`).
-3. Read the profile, if there is one.
+3. Read the profile and any reference configured for the current coaching topic. See the launcher guide at `{{LCA}}/docs/launcher.md` for topic and reference setup.
 4. **light** or **full**: follow the listening loop in `{{LCA}}/docs/listening.md`, starting from step 1. **review**: don't listen along; say "Review mode: I'll stay quiet and debrief when you type `off`", and end the turn.
 
 The user can switch mode at any time by typing `light`, `full` or `review`.

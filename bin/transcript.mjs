@@ -4,11 +4,12 @@
 //   node bin/transcript.mjs [seconds]
 //       Print the last N seconds (default 300), then "# cursor N".
 //
-//   node bin/transcript.mjs --wait [maxSeconds] --after N [--min S]
+//   node bin/transcript.mjs --wait [maxSeconds] --after N [--min S] [--min-chars C]
 //       Wait for speech after line N (the cursor the previous call printed), and print it once the
 //       speaker pauses, with the line before it for context, then the new cursor. Gives up after
 //       maxSeconds (default 120). --min S keeps collecting for at least S seconds first, which suits
-//       "suggest something now and then" modes on busy calls. Always pass --after, so lines that land
+//       "suggest something now and then" modes on busy calls. --min-chars C waits for at least C
+//       letters or digits in new speech before returning early. Always pass --after, so lines that land
 //       between two calls are never missed.
 //
 // Wispr writes each meeting to <meetings>/<id>/live.ndjson while the call runs, a few seconds behind
@@ -21,7 +22,7 @@ const cfg = config();
 const args = process.argv.slice(2);
 const usage = 'Usage:\n' +
   '  node bin/transcript.mjs [seconds]\n' +
-  '  node bin/transcript.mjs --wait [seconds] --after N [--min S]\n' +
+  '  node bin/transcript.mjs --wait [seconds] --after N [--min S] [--min-chars C]\n' +
   '  node bin/transcript.mjs --list\n' +
   '  node bin/transcript.mjs --review\n' +
   '  node bin/transcript.mjs --meeting <id>';
@@ -47,7 +48,12 @@ const flag = (name) => {
 const waitMode = args[0] === '--wait';
 const after = flag('--after');
 const minSeconds = flag('--min') || 0;
-const num = args.find((a, i) => /^\d+$/.test(a) && !['--after', '--min'].includes(args[i - 1]));
+const minChars = flag('--min-chars') ?? 0;
+if (!Number.isInteger(minChars) || minChars < 0 || (args.includes('--min-chars') && !waitMode)) {
+  console.error('--min-chars requires --wait and a nonnegative integer.');
+  process.exit(1);
+}
+const num = args.find((a, i) => /^\d+$/.test(a) && !['--after', '--min', '--min-chars'].includes(args[i - 1]));
 const seconds = Number(num || (waitMode ? 120 : 300));
 const SETTLE_MS = cfg.settleSeconds * 1000;
 
@@ -131,7 +137,8 @@ const timer = setInterval(() => {
     console.log(`# ${label}\n${ctx}${render(fresh)}\n# cursor ${all.length}`);
     process.exit(0);
   };
-  if (fresh.length && settled && now - t0 >= minSeconds * 1000) {
+  const freshChars = minChars ? fresh.map(({ text }) => text).join('').replace(/[^\p{L}\p{N}]/gu, '').length : 0;
+  if (fresh.length && settled && now - t0 >= minSeconds * 1000 && freshChars >= minChars) {
     report(`new speech (waited ${Math.round((now - t0) / 1000)}s)`);
   }
   if (now - t0 >= seconds * 1000) {
