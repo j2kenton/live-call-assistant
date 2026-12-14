@@ -5,7 +5,7 @@ import { DATA_DIR, HOME } from './lib.mjs';
 import { referenceFiles } from './reference-files.mjs';
 
 export const skills = ['call-coach', 'call-notes', 'call-negotiate', 'call-research', 'call-jokes'];
-const modes = ['live', 'light', 'full', 'review', 'prep', 'practice'];
+const modes = ['live', 'light', 'full', 'review', 'prep', 'practice', 'swap'];
 
 export function selection(words, provider) {
   const tokens = words.map((word) => word.replace(/^[/\$]/, '').toLowerCase());
@@ -28,6 +28,9 @@ export function selection(words, provider) {
   }
   if (mode === 'practice' && (selected.length !== 1 || !['call-coach', 'call-negotiate'].includes(selected[0]))) {
     throw new Error('practice is for call-coach or call-negotiate on its own.');
+  }
+  if (mode === 'swap' && (selected.length !== 1 || selected[0] !== 'call-coach')) {
+    throw new Error('swap is for call-coach on its own.');
   }
   // A joke can fill a quiet moment after the other skills have had a chance to help.
   const ordered = selected.filter((name) => name !== 'call-jokes');

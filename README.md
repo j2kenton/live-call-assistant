@@ -21,7 +21,7 @@ The skills share the same transcript reader. The commands below use Claude Codeâ
 | `/call-notes` | Your own notes | Answers questions that come up on the call from a folder of your notes: meeting prep, sales notes, interview practice with your prepared stories. Never makes things up: if it isn't in your notes, it says so. |
 | `/call-research` | The web | Looks up things that come up and nobody has written down (a company someone mentions, a term you don't know, a claim to check) and answers in a line, with its source. |
 | `/call-jokes` | Its imagination | Listens to a casual call (family, friends) and now and then suggests a funny line you could say. |
-| `/call-coach` | Your coaching profile | For practice and mock interviews: nudges you on process (narrate, ask, decide, check the AI's work), gives hints if you want them, then debriefs you when the call ends. Modes: `light` (nudges only, the default), `full` (hints too) and `review` (silent until the debrief). Tell it about yourself in [a short profile](skills/call-coach/profile-example.md). Practice only: live help in a real interview usually breaks the rules. |
+| `/call-coach` | Your coaching profile | For practice and mock interviews: nudges you on process (narrate, ask, decide, check the AI's work), gives hints if you want them, then debriefs you when the call ends. Modes: `light` (nudges only, the default), `full` (hints too) and `review` (silent until the debrief). Without a call, `swap` lets you interview an AI candidate who makes the usual mistakes, then shows which ones you caught. Each session opens with a one-line warm-up joke. Tell it about yourself in [a short profile](skills/call-coach/profile-example.md). Practice only: live help in a real interview usually breaks the rules. |
 | `/call-negotiate` | Your own playbooks and plan, negotiation field guides and Chris Voss's methods | For negotiations: a salary or job offer, a raise, a contract, a price, everyday disagreements. When the other side names a number, pushes back, sets a deadline or gets tense, it suggests one move, drawing on practical field guides (salary and tech offers, principled negotiation, the research on first offers) and Chris Voss's tactical empathy (labels, mirrors, calibrated questions, accusation audits), then recaps what was agreed. Prepare with `/call-negotiate prep`, which helps you write [a one-page plan](skills/call-negotiate/prep-example.md), and rehearse with `/call-negotiate practice`, where Claude plays the other side and explains [the psychology behind each move](skills/call-negotiate/theory.md). The methods are in [the playbook](skills/call-negotiate/playbook.md) and [shared field guides](skills/call-negotiate/resources/); your own playbooks, kept privately in `~/.live-call-assistant/negotiate/`, take precedence. |
 
 **Mix and match:** run `/call-notes call-research` and it answers from your notes first, searching the web only when your notes don't cover something. See [Combine skills](#combine-skills).
@@ -148,6 +148,7 @@ Optional. Create `~/.live-call-assistant/config.json` with any of these:
   "wisprDir": "C:/Users/you/AppData/Roaming/Wispr Flow/meetings",
   "settleSeconds": 4,
   "maxAgeHours": 4,
+  "warmUp": true,
   "shortMessageChars": 60,
   "youLabel": "You",
   "themLabel": "Them"
@@ -159,6 +160,7 @@ Optional. Create `~/.live-call-assistant/config.json` with any of these:
 | `wisprDir` | Wispr Flow's meetings folder, if it isn't found automatically. |
 | `settleSeconds` | How long a pause in speech ends a chunk of new speech. |
 | `maxAgeHours` | Live mode switches itself off after this long. |
+| `warmUp` | Call Coach sessions in the launcher open with a one-line joke. Set to `false` to turn it off. |
 | `shortMessageChars` | Messages up to this length count as "help me now". Longer ones are treated as normal requests. |
 | `youLabel`, `themLabel` | Labels for your microphone and the other side of the call. |
 

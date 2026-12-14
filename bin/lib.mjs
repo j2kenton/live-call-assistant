@@ -18,6 +18,7 @@ const DEFAULTS = {
   wisprDir: null,          // auto-detected when null
   settleSeconds: 4,        // a speaker pause this long ends a chunk of new speech
   maxAgeHours: 4,          // live mode switches itself off after this long
+  warmUp: true,            // Call Coach opens with a one-line joke; false turns it off
   shortMessageChars: 60,   // messages up to this length count as "help me now"
   youLabel: 'You',         // label for your microphone
   themLabel: 'Them',       // label for the other side of the call
