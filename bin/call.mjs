@@ -71,7 +71,9 @@ async function main() {
     return;
   }
   if (saved.skill === 'call-coach' && mode === 'swap') {
-    const round = requestedTopic && swapRounds.find((name) => name.toLowerCase() === requestedTopic.trim().toLowerCase());
+    // Accept the short names the skill uses too, such as architecture for Product architecture.
+    const round = requestedTopic && swapRounds.find((name) => [name, name.split(' ').at(-1)]
+      .some((choice) => choice.toLowerCase() === requestedTopic.trim().toLowerCase()));
     if (requestedTopic && !round) throw new Error(`Choose ${swapRounds.join(', ')} as the --topic for swap seats.`);
     if (check) console.log('Swap seats takes place in the terminal. No call transcript is needed.');
     else await launch({ ...callOptions(provider, saved.skill, mode), swapRound: round });

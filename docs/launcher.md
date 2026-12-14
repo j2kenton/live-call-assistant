@@ -36,7 +36,7 @@ Read the snippet and explain your diagnosis aloud or in the terminal. Give the h
 
 ## Swap seats
 
-Run `npm run call -- --mode swap` to play the interviewer. Add `--topic Coding`, `--topic "Product architecture"`, or `--topic Behavioral` to choose the round, or pick it when asked. You can also run `/call-coach swap` in Claude Code.
+Run `npm run call -- --mode swap` to play the interviewer. Add `--topic Coding`, `--topic architecture` (or `"Product architecture"`), or `--topic Behavioral` to choose the round, or pick it when asked. You can also run `/call-coach swap` in Claude Code.
 
 You get a fictional question to ask and a short list of what a strong answer covers. The AI candidate then makes a few common mistakes, such as coding before asking about edge cases or giving a result with no number. If your coaching profile lists past feedback, at least one of the mistakes comes from it. Interview as you normally would. Type `debrief` to see each planted mistake, whether you caught it, and how to avoid it in your own interviews. Type `off` to finish.
 

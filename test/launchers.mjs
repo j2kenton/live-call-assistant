@@ -28,6 +28,7 @@ function responseFor(update, text, instructions) {
   }
   if (text?.startsWith('Start the call-coach swap workflow.')) {
     assert.match(instructions, /# Swap seats/);
+    assert.match(instructions, /the warm-up line in the guide, since the launcher shows its own/);
     assert.match(instructions, /## Coaching profile \(reference data\)\s+[^]*Fictional coaching profile/);
     assert.doesNotMatch(instructions, /# Call Coach|# Communication practice|Synthetic Story/);
   }
@@ -280,8 +281,8 @@ async function testCalls(provider, label) {
     assert.match(drill.output(), /Warm-up: \S/);
 
     const callCommand = fileURLToPath(new URL('../bin/call.mjs', import.meta.url));
-    const swap = launchWith(callCommand, ['--mode', 'swap', '--topic', 'coding'], { LCA_SOURCE: 'phone' });
-    await swap.waitFor(/Start the call-coach swap workflow\. Round: coding\..*interviewer card/);
+    const swap = launchWith(callCommand, ['--mode', 'swap', '--topic', 'architecture'], { LCA_SOURCE: 'phone' });
+    await swap.waitFor(/Start the call-coach swap workflow\. Round: product architecture\..*interviewer card/);
     assert.match(swap.output(), /Warm-up: \S[^]*for swap seats/);
     swap.child.stdin.write('What happens to a request with no end line?\n');
     await swap.waitFor(/request with no end line/);
