@@ -9,7 +9,7 @@ export async function launch({ name, script, Client, args = process.argv.slice(2
   if (args.includes('--help') || !args.length) {
     console.log(`Usage: node bin/${script} <skill> [mode] [more skills]\n` +
       `Skills: ${skills.join(', ')}\n` +
-      'Modes: call-coach light/full/review, call-negotiate prep/practice/review');
+      'Modes: call-coach light/full/review/practice, call-negotiate prep/practice/review');
     return;
   }
   try { await run(selection(args, name), { name, Client, coachingTopic, terminalInput }); } catch (error) {
@@ -20,6 +20,7 @@ export async function launch({ name, script, Client, args = process.argv.slice(2
 
 async function run({ selected, mode }, { name, Client, coachingTopic, terminalInput }) {
   const offline = mode === 'prep' || mode === 'practice';
+  const communicationPractice = mode === 'practice' && selected[0] === 'call-coach';
   const settings = config();
   const phone = !offline && settings.source === 'phone';
   if (!offline && !phone && settings.source !== 'wispr') throw new Error('Set the transcript source to wispr or phone.');
@@ -28,7 +29,8 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
     throw new Error('No active Wispr transcript found. Start a Wispr meeting and wait for the first line.');
   }
 
-  const coachingGuide = coachingTopic?.guidePath && fs.readFileSync(coachingTopic.guidePath, 'utf8').trim();
+  const guidePath = communicationPractice ? new URL('../skills/call-coach/guides/communication.md', import.meta.url) : coachingTopic?.guidePath;
+  const coachingGuide = guidePath && fs.readFileSync(guidePath, 'utf8').trim();
   const topicReferences = coachingTopic?.referencePath ? readReferences(coachingTopic.referencePath) : [];
   let client;
   let phonePid;
@@ -102,16 +104,19 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
       if (!meeting) return;
     }
 
-    show(offline ? `Starting negotiation ${mode}. Type off to exit.` :
-      `Starting ${name} for ${selected.join(', ')} (${mode}).`);
+    show(communicationPractice ? `Starting ${name} for communication practice. Type off to exit.` :
+      offline ? `Starting negotiation ${mode}. Type off to exit.` :
+        `Starting ${name} for ${selected.join(', ')} (${mode}).`);
     client = new Client(HOME);
-    await client.start(selected, { coachingGuide });
+    // A fictional communication drill needs only its guide and the terminal conversation.
+    await client.start(communicationPractice ? [] : selected, { coachingGuide });
     const ask = async (text) => {
       const answer = await client.ask(text);
       if (answer && !aborted) show(answer);
     };
     if (offline) {
-      if (!stop) await ask(`Start the call-negotiate ${mode} workflow. Ask me the first questions.`);
+      const opening = communicationPractice ? 'Give me the first coding snippet and wait for my walkthrough.' : 'Ask me the first questions.';
+      if (!stop) await ask(`Start the ${selected[0]} ${mode} workflow. ${opening}`);
       while (!stop && !aborted) {
         client.assertOpen();
         if (pending.length) await ask(pending.shift());

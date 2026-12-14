@@ -10,7 +10,7 @@ On a call, type one character and press Enter when you want help. The assistant 
 
 **Claude Code slash commands.** Follow the [Claude Code install steps](#install) to use skills directly in Claude Code.
 
-In quiet review, type `off` to finish and get a debrief. In live mode, type a character and press Enter for help.
+In quiet review, type `off` to finish and get a debrief. In live mode, type a character and press Enter for help. To practise explaining a bug without a call, see the [short communication drill](docs/launcher.md#practise-explaining-a-bug).
 
 ## Skills
 

@@ -19,7 +19,13 @@ else {
   await testCalls('claude', 'Claude Code');
 }
 
-function responseFor(update, text) {
+function responseFor(update, text, instructions) {
+  if (text?.startsWith('Start the call-coach practice workflow.')) {
+    assert.match(instructions, /# Communication practice/);
+    assert.match(instructions, /Fair review.*benefit of the doubt/);
+    assert.match(instructions, /Devil's advocate.*strict listener/);
+    assert.doesNotMatch(instructions, /# Call Coach|Fictional coaching profile|Synthetic Story/);
+  }
   return update?.kind === 'speech' && /Opening words/.test(update.transcript) && !/Automatic/.test(update.transcript)
     ? 'Listening…' : JSON.stringify(update ?? text);
 }
@@ -77,7 +83,7 @@ function serveCodex() {
     if (update?.kind === 'request' && update.hint.includes('launch window')) {
       assert.deepEqual(update.notes, [{ name: 'Launch Window.txt', text: 'The launch window starts on Thursday.' }]);
     }
-    const text = responseFor(update, params.input[0]?.text);
+    const text = responseFor(update, params.input[0]?.text, instructions);
     send({ id, result: { turn: { id: turnId, status: 'inProgress' } } });
     send({ method: 'item/completed', params: { threadId: params.threadId, turnId, item: { type: 'agentMessage', text } } });
     send({ method: 'turn/completed', params: { threadId: params.threadId, turn: { id: turnId, status: 'completed' } } });
@@ -116,7 +122,7 @@ function serveClaude() {
       }
       result = responseFor(update);
     } else {
-      result = responseFor(null, text);
+      result = responseFor(null, text, instructions);
     }
     console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result }));
   });
@@ -186,7 +192,7 @@ function serveAntigravity() {
       }
       response = responseFor(update);
     } else {
-      response = responseFor(null, content);
+      response = responseFor(null, content, instructions);
     }
     console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response } }));
   });
@@ -253,6 +259,21 @@ async function testCalls(provider, label) {
     const unknown = launch('call-unknown');
     assert.equal(await unknown.closed, 1);
     assert.match(unknown.output(), new RegExp(`Unknown ${label} skill or mode: call-unknown`));
+
+    fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
+      settleSeconds: 0,
+      launcher: { provider, skill: 'call-coach', mode: 'full', referenceDir: path.join(root, 'missing-reference') },
+    }));
+    const drill = launchWith(fileURLToPath(new URL('../bin/call.mjs', import.meta.url)),
+      ['--mode', 'practice'], { LCA_SOURCE: 'phone' });
+    await drill.waitFor(/Start the call-coach practice workflow.*first coding snippet/);
+    drill.child.stdin.write('I would trace one result through the filter.\n');
+    await drill.waitFor(/I would trace one result through the filter/);
+    drill.child.stdin.write('off\n');
+    assert.equal(await drill.closed, 0, drill.output());
+    assert.doesNotMatch(drill.output(), /phone listener|"kind"|Fictional coaching profile/);
+    const saved = JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8'));
+    assert.equal(saved.launcher.mode, 'full');
 
     append('first', 'Opening words');
     const live = launch('call-research', 'call-jokes');

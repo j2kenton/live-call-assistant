@@ -28,6 +28,7 @@ async function main() {
     console.log('node bin/call.mjs check                 Check the setup and Wispr without opening a session');
     console.log('node bin/call.mjs --assistant codex     Switch assistant for this call');
     console.log('node bin/call.mjs --mode full           Switch mode for this call');
+    console.log('node bin/call.mjs --mode practice       Do a short communication drill in the Coaching workflow');
     console.log('node bin/call.mjs --topic "My topic"    Choose a coaching topic (built-in, custom, or general)');
     return;
   }
@@ -61,6 +62,12 @@ async function main() {
 
   const requestedTopic = overrides['--topic'];
   if (requestedTopic && saved.skill !== 'call-coach') throw new Error('--topic requires the Coaching workflow. Choose it in setup.');
+  if (saved.skill === 'call-coach' && mode === 'practice') {
+    if (requestedTopic) throw new Error('Omit --topic for communication practice. It uses a fictional coding exercise.');
+    if (check) console.log('Communication practice takes place in the terminal. No call transcript is needed.');
+    else await launch(callOptions(provider, saved.skill, mode));
+    return;
+  }
   const start = (coachingTopic, terminalInput) => startCall({ saved, provider, mode, selected, check, coachingTopic, terminalInput });
   let coachingTopic;
   if (saved.skill === 'call-coach') {
@@ -84,6 +91,10 @@ async function main() {
     }
   }
   await start(coachingTopic);
+}
+
+function callOptions(provider, skill, mode) {
+  return { name: providerNames[provider], script: 'call.mjs', Client: clients[provider], args: [skill, mode] };
 }
 
 async function startCall({ saved, provider, mode, selected, check, coachingTopic, terminalInput }) {
@@ -128,5 +139,5 @@ async function startCall({ saved, provider, mode, selected, check, coachingTopic
     console.log(meeting && !transcriptFinished(meeting.f) ? 'Wispr has an active transcript.' : 'Start a Wispr meeting and wait for the first line.');
     return;
   }
-  await launch({ name: providerNames[provider], script: 'call.mjs', Client: clients[provider], args: [saved.skill, mode], coachingTopic, terminalInput });
+  await launch({ ...callOptions(provider, saved.skill, mode), coachingTopic, terminalInput });
 }

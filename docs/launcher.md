@@ -28,6 +28,12 @@ The assistant options are `claude`, `codex`, and `antigravity`. To start from an
 
 Your choices and reference locations are stored under `launcher` in `~/.live-call-assistant/config.json`. Transcript excerpts and relevant reference excerpts are sent to the assistant you picked. Antigravity also stages temporary copies of general coaching stories and call notes for additional lookup. The [project’s privacy guidance](../README.md#privacy-safety-and-consent) applies to all three assistants.
 
+## Practise explaining a bug
+
+With **Coaching** selected as your workflow, run `npm run call -- --mode practice`. This opens a short coding drill in the terminal without an active call and keeps your saved mode for the next call. You can also run `/call-coach practice` in Claude Code with the updated skill installed.
+
+Read the snippet and explain your diagnosis aloud or in the terminal. Give the headline in the first sentence, then trace one example. After your answer, the coach gives a fair review followed by a hypothetical objection a strict listener might raise. You can try the same explanation again or type `off` to finish.
+
 ## After a coaching call
 
 The debrief can suggest a small update worth keeping. For a personal practice cue, ask an editing session to update that topic’s private Markdown reference. Use `npm run call -- check --topic "Product architecture"` with the topic name to find the configured location. For new details about an existing behavioral example, update your private story bank so the next mock can use them. If a detail was unclear or conflicted with a prepared story, the debrief can name what to verify first. In full mode, when you’re asked for another example, Call Coach looks for a relevant story you haven’t already told on that call.

@@ -1,6 +1,6 @@
 ---
 name: call-coach
-description: During a practice or mock interview, listen along and coach the user in a line or two (process nudges, hints, and how to say it), then debrief at the end. Use when the user runs /call-coach (optionally with light, full or review), or types a short message while live mode is on for call-coach.
+description: Coach a practice interview or coaching call and debrief at the end. Use for /call-coach with light, full, or review, for messages in a live coaching session, or for /call-coach practice to run a short coding communication drill without a call.
 ---
 
 # Call Coach
@@ -11,6 +11,10 @@ The user is in a **practice or mock interview** and wants a coach listening in: 
 
 - **live-call-assistant:** `{{LCA}}`
 - **Optional coaching profile.** Read `~/.live-call-assistant/coaching-references/coach.md` if present, otherwise `~/.live-call-assistant/coach.md`. The profile gives background, target role, prior feedback and coaching preferences. The format is in `{{LCA}}/skills/call-coach/profile-example.md`.
+
+## Communication practice (`/call-coach practice`)
+
+When the user asks for a short communication drill, read `{{LCA}}/skills/call-coach/guides/communication.md` and follow it in conversation. Start with the exercise and wait for the user's walkthrough. This mode needs only the drill and the user's response.
 
 ## Start (`/call-coach [light | full | review]`)
 
@@ -74,6 +78,8 @@ Run `node "{{LCA}}/bin/live.mjs" off`. Read the latest call with `node "{{LCA}}/
 - **To improve:** the two or three that matter most, each with what to do instead next time. Include what the interviewer said in their feedback, if they gave it.
 - **Where the coaching carried them:** in light or full mode, list the moments that depended on a hint or nudge, so the user knows what to practise on their own.
 - **Next steps:** what to practise before the next mock.
+
+When the user asks for a fair review and a devil's advocate on a completed mock, use the review rules in the communication practice guide at `{{LCA}}/skills/call-coach/guides/communication.md` on the evidence from that mock.
 
 **After a coaching call** (not a mock), leave out "To improve" and "Where the coaching carried them": a coaching call isn't an evaluation, and talking loosely, being flexible about scheduling or sharing doubts is what it's for. Debrief what the coach taught, what was agreed or booked, what the coach owes, and next steps.
 

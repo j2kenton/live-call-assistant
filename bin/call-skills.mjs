@@ -23,8 +23,11 @@ export function selection(words, provider) {
   if (mode === 'review' && !selected.some((name) => ['call-coach', 'call-negotiate'].includes(name))) {
     throw new Error('Review mode requires call-coach or call-negotiate.');
   }
-  if (['prep', 'practice'].includes(mode) && (selected.length !== 1 || selected[0] !== 'call-negotiate')) {
-    throw new Error(`${mode} is for call-negotiate on its own.`);
+  if (mode === 'prep' && (selected.length !== 1 || selected[0] !== 'call-negotiate')) {
+    throw new Error('prep is for call-negotiate on its own.');
+  }
+  if (mode === 'practice' && (selected.length !== 1 || !['call-coach', 'call-negotiate'].includes(selected[0]))) {
+    throw new Error('practice is for call-coach or call-negotiate on its own.');
   }
   // A joke can fill a quiet moment after the other skills have had a chance to help.
   const ordered = selected.filter((name) => name !== 'call-jokes');
