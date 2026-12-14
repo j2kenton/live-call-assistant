@@ -26,6 +26,12 @@ function responseFor(update, text, instructions) {
     assert.match(instructions, /Devil's advocate.*strict listener/);
     assert.doesNotMatch(instructions, /# Call Coach|Fictional coaching profile|Synthetic Story/);
   }
+  if (text?.startsWith('Start the call-coach swap workflow.')) {
+    assert.match(instructions, /# Swap seats/);
+    assert.match(instructions, /the warm-up line in the guide, since the launcher shows its own/);
+    assert.match(instructions, /## Coaching profile \(reference data\)\s+[^]*Fictional coaching profile/);
+    assert.doesNotMatch(instructions, /# Call Coach|# Communication practice|Synthetic Story/);
+  }
   return update?.kind === 'speech' && /Opening words/.test(update.transcript) && !/Automatic/.test(update.transcript)
     ? 'Listening…' : JSON.stringify(update ?? text);
 }
@@ -272,6 +278,25 @@ async function testCalls(provider, label) {
     drill.child.stdin.write('off\n');
     assert.equal(await drill.closed, 0, drill.output());
     assert.doesNotMatch(drill.output(), /phone listener|"kind"|Fictional coaching profile/);
+    assert.match(drill.output(), /Warm-up: \S/);
+
+    const callCommand = fileURLToPath(new URL('../bin/call.mjs', import.meta.url));
+    const swap = launchWith(callCommand, ['--mode', 'swap', '--topic', 'architecture'], { LCA_SOURCE: 'phone' });
+    await swap.waitFor(/Start the call-coach swap workflow\. Round: product architecture\..*interviewer card/);
+    assert.match(swap.output(), /Warm-up: \S[^]*for swap seats/);
+    swap.child.stdin.write('What happens to a request with no end line?\n');
+    await swap.waitFor(/request with no end line/);
+    swap.child.stdin.write('debrief\n');
+    await swap.waitFor(/debrief/);
+    swap.child.stdin.write('off\n');
+    assert.equal(await swap.closed, 0, swap.output());
+    assert.doesNotMatch(swap.output(), /phone listener|"kind"/);
+    const unknownRound = launchWith(callCommand, ['--mode', 'swap', '--topic', 'Gardening']);
+    assert.equal(await unknownRound.closed, 1);
+    assert.match(unknownRound.output(), /Choose Coding, Product architecture, Behavioral as the --topic for swap seats/);
+    const negotiateSwap = launch('call-negotiate', 'swap');
+    assert.equal(await negotiateSwap.closed, 1);
+    assert.match(negotiateSwap.output(), /swap is for call-coach on its own/);
     const saved = JSON.parse(fs.readFileSync(path.join(data, 'config.json'), 'utf8'));
     assert.equal(saved.launcher.mode, 'full');
 
@@ -283,12 +308,14 @@ async function testCalls(provider, label) {
     append('unrelated', 'Never send this other meeting');
     append('first', 'Automatic follow-up, without a keystroke');
     await live.waitFor(/"kind":"speech".*Automatic follow-up/);
-    assert.doesNotMatch(live.output(), /Never send|Listening…/);
+    assert.doesNotMatch(live.output(), /Never send|Listening…|Warm-up/);
     fs.writeFileSync(path.join(meetings, 'first', 'refined.ndjson'), '');
     assert.equal(await live.closed, 0);
     assert.match(live.output(), /Wispr call ended/);
 
     append('review', 'Review-only words mention Synthetic Story');
+    const launcherConfig = fs.readFileSync(path.join(data, 'config.json'), 'utf8');
+    fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ ...JSON.parse(launcherConfig), warmUp: false }));
     const review = launch('call-coach', 'review');
     await review.waitFor(/call-coach \(review\)/);
     review.child.stdin.write('x\n');
@@ -297,7 +324,8 @@ async function testCalls(provider, label) {
     review.child.stdin.write('off\n');
     assert.equal(await review.closed, 0);
     assert.match(review.output(), /"kind":"recap".*Review-only words/);
-    assert.doesNotMatch(review.output(), /"kind":"(?:request|speech)"/);
+    assert.doesNotMatch(review.output(), /"kind":"(?:request|speech)"|Warm-up/);
+    fs.writeFileSync(path.join(data, 'config.json'), launcherConfig);
 
     append('refinement', 'A rough interview question', meetings, { source: 'system', id: 2 });
     const refinementFolder = path.join(meetings, 'refinement');
@@ -328,7 +356,7 @@ async function testCalls(provider, label) {
     await notesCall.waitFor(/"kind":"request".*launch window/);
     notesCall.child.stdin.write('off\n');
     assert.equal(await notesCall.closed, 0);
-    console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, and notes`);
+    console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, swap seats, warm-up, and notes`);
 
     fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
       settleSeconds: 0,

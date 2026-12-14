@@ -34,6 +34,16 @@ With **Coaching** selected as your workflow, run `npm run call -- --mode practic
 
 Read the snippet and explain your diagnosis aloud or in the terminal. Give the headline in the first sentence, then trace one example. After your answer, the coach gives a fair review followed by a hypothetical objection a strict listener might raise. You can try the same explanation again or type `off` to finish.
 
+## Swap seats
+
+Run `npm run call -- --mode swap` to play the interviewer. Add `--topic Coding`, `--topic architecture` (or `"Product architecture"`), or `--topic Behavioral` to choose the round, or pick it when asked. You can also run `/call-coach swap` in Claude Code.
+
+You get a fictional question to ask and a short list of what a strong answer covers. The AI candidate then makes a few common mistakes, such as coding before asking about edge cases or giving a result with no number. If your coaching profile lists past feedback, at least one of the mistakes comes from it. Interview as you normally would. Type `debrief` to see each planted mistake, whether you caught it, and how to avoid it in your own interviews. Type `off` to finish.
+
+## Warm-up
+
+Call Coach sessions open with a one-line joke from [warm-ups.md](../skills/call-coach/warm-ups.md). Add your own lines there. To turn it off, set `"warmUp": false` in `~/.live-call-assistant/config.json`.
+
 ## After a coaching call
 
 The debrief can suggest a small update worth keeping. For a personal practice cue, ask an editing session to update that topic’s private Markdown reference. Use `npm run call -- check --topic "Product architecture"` with the topic name to find the configured location. For new details about an existing behavioral example, update your private story bank so the next mock can use them. If a detail was unclear or conflicted with a prepared story, the debrief can name what to verify first. In full mode, when you’re asked for another example, Call Coach looks for a relevant story you haven’t already told on that call.

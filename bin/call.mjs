@@ -12,6 +12,7 @@ import { referenceFiles, referencePaths } from './reference-files.mjs';
 import { latestTranscript, transcriptFinished } from './transcript-data.mjs';
 
 const clients = { claude: ClaudeClient, codex: CodexClient, antigravity: AntigravityClient };
+const swapRounds = ['Coding', 'Product architecture', 'Behavioral'];
 const args = process.argv.slice(2);
 
 try {
@@ -29,6 +30,7 @@ async function main() {
     console.log('node bin/call.mjs --assistant codex     Switch assistant for this call');
     console.log('node bin/call.mjs --mode full           Switch mode for this call');
     console.log('node bin/call.mjs --mode practice       Do a short communication drill in the Coaching workflow');
+    console.log('node bin/call.mjs --mode swap           Swap seats: interview an AI candidate who makes common mistakes');
     console.log('node bin/call.mjs --topic "My topic"    Choose a coaching topic (built-in, custom, or general)');
     return;
   }
@@ -66,6 +68,15 @@ async function main() {
     if (requestedTopic) throw new Error('Omit --topic for communication practice. It uses a fictional coding exercise.');
     if (check) console.log('Communication practice takes place in the terminal. No call transcript is needed.');
     else await launch(callOptions(provider, saved.skill, mode));
+    return;
+  }
+  if (saved.skill === 'call-coach' && mode === 'swap') {
+    // Accept the short names the skill uses too, such as architecture for Product architecture.
+    const round = requestedTopic && swapRounds.find((name) => [name, name.split(' ').at(-1)]
+      .some((choice) => choice.toLowerCase() === requestedTopic.trim().toLowerCase()));
+    if (requestedTopic && !round) throw new Error(`Choose ${swapRounds.join(', ')} as the --topic for swap seats.`);
+    if (check) console.log('Swap seats takes place in the terminal. No call transcript is needed.');
+    else await launch({ ...callOptions(provider, saved.skill, mode), swapRound: round });
     return;
   }
   const start = (coachingTopic, terminalInput) => startCall({ saved, provider, mode, selected, check, coachingTopic, terminalInput });
