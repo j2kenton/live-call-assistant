@@ -71,6 +71,9 @@ try {
   const install = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'install.mjs'), '--notes', root], { env: withClaude, encoding: 'utf8' });
   assert.equal(install.status, 0, install.stderr);
   assert.match(doctor(withClaude).output, /Claude Code slash commands are installed from this folder/);
+  const skillFile = path.join(claudeDir, 'skills', 'call-coach', 'SKILL.md');
+  fs.writeFileSync(skillFile, fs.readFileSync(skillFile, 'utf8').replaceAll(ROOT.replace(/\\/g, '/'), '/old/copy'));
+  assert.match(doctor(withClaude).output, /installed from another copy \(\/old\/copy\)/);
   const viaLauncher = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'call.mjs'), 'doctor'], { env: withClaude, encoding: 'utf8' });
   assert.equal(viaLauncher.status, 0, viaLauncher.stderr);
   assert.match(viaLauncher.stdout, /Live Call Assistant check-up/);

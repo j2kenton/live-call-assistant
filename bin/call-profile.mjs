@@ -230,9 +230,9 @@ export async function setupProfile(previous = {}) {
       provider, skill, mode, ...(referenceDir && { referenceDir }),
       ...(coachingTopics.length && { coachingTopics }), ...(coachingTopic && { coachingTopic }),
     });
-    const start = config().source === 'phone' ? 'Run npm run call before or during a recorded phone call'
-      : 'Start your Wispr Flow meeting, then run npm run call';
-    console.log(`\nSetup saved. ${start} from the checkout to begin.`);
+    const start = config().source === 'phone' ? 'Run npm run call from the checkout before or during a recorded phone call.'
+      : 'Start your Wispr Flow meeting, then run npm run call from the checkout.';
+    console.log(`\nSetup saved. ${start}`);
     if (skill === 'call-coach') console.log('To try it without a call first, run npm run call -- --mode swap or npm run call -- --mode practice.');
     return true;
   });

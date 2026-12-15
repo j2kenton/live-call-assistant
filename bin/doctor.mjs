@@ -21,7 +21,7 @@ const installLinks = {
 };
 
 function readJson(file) {
-  try { return { value: JSON.parse(fs.readFileSync(file, 'utf8').replace(/^﻿/, '')) }; } catch (error) {
+  try { return { value: JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) }; } catch (error) {
     return error.code === 'ENOENT' ? { missing: true } : { error };
   }
 }
@@ -35,11 +35,13 @@ function claudeCodeStatus() {
   const hook = commands.some((command) => command.includes(ours)) ? 'here'
     : commands.some((command) => command.includes('hook.mjs') && command.includes('live-call-assistant')) ? 'elsewhere' : 'none';
   let skill = 'none';
+  let elsewhere;
   try {
     const text = fs.readFileSync(path.join(dir, 'skills', 'call-coach', 'SKILL.md'), 'utf8');
     skill = text.includes(fwd(HOME)) ? 'here' : 'elsewhere';
+    if (skill === 'elsewhere') elsewhere = text.match(/\*\*live-call-assistant:\*\*\s*`([^`\n]+)`/)?.[1];
   } catch {}
-  return { hook, skill };
+  return { hook, skill, elsewhere };
 }
 
 export function runDoctor({ log = console.log } = {}) {
@@ -96,9 +98,12 @@ export function runDoctor({ log = console.log } = {}) {
   else add('--', `No coaching profile (optional). Copy skills/call-coach/profile-example.md to ${path.join(DATA_DIR, 'coach.md')}`);
 
   if (found.includes('claude')) {
-    const { hook, skill } = claudeCodeStatus();
+    const { hook, skill, elsewhere } = claudeCodeStatus();
     if (hook === 'here' && skill === 'here') add('ok', 'Claude Code slash commands are installed from this folder');
-    else if (hook === 'elsewhere' || skill === 'elsewhere') add('--', 'Claude Code slash commands point at another copy. Run node bin/install.mjs --force here to switch.');
+    else if (hook === 'elsewhere' || skill === 'elsewhere') {
+      add('--', `Claude Code slash commands were installed from another copy${elsewhere ? ` (${elsewhere})` : ''}.`);
+      add('', `To use this copy (${fwd(HOME)}) instead, run node bin/install.mjs --force in it.`);
+    }
     else add('--', 'Claude Code slash commands not installed (optional: node bin/install.mjs)');
   }
 
