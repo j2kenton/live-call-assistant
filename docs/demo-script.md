@@ -41,13 +41,13 @@ A two to three minute screen recording that shows a newcomer what Call Coach doe
 
 Interviewer lines for your friend (fictional):
 
-1. "Thanks for joining. Today's problem: you get a stream of delivery events for a small bakery called Northwind Pantry. Each has an order ID and a status. Report every order that was dispatched but never delivered."
+1. "Thanks for joining. Today's problem: a small town library called Northwind Library logs every loan as an event with a book ID and an action. Report every book that was checked out but never returned."
 2. Wait for the candidate to start talking about code, then: "You're welcome to use the AI assistant for this part."
-3. After a minute: "How would this behave with ten million events?"
+3. After a minute: "How would this behave with ten million loans?"
 
 As the candidate, start coding talk straight away without asking about edge cases. Then type `.` and press Enter.
 
-**Show:** the one-line nudge, for example a suggestion to ask what happens with duplicate events first. Ask that question out loud.
+**Show:** the one-line nudge, for example a suggestion to ask first what happens when the same book is checked out twice. Ask that question out loud.
 
 **Show:** after the complexity question, type `off`. Scroll slowly through the debrief.
 

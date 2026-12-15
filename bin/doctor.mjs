@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { BIN, CONFIG_FILE, DATA_DIR, HOME, config, phoneListenerPid, wisprCandidates, wisprDir } from './lib.mjs';
 import { modeNames, workflowNames } from './call-profile.mjs';
 import { providerCommand, providerNames } from './provider-command.mjs';
@@ -115,4 +115,11 @@ export function runDoctor({ log = console.log } = {}) {
   return blocking ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = runDoctor();
+// Run when started as a script (node bin/doctor.mjs), not when the launcher imports it.
+function startedDirectly() {
+  try {
+    const [self, started] = [fileURLToPath(import.meta.url), process.argv[1]].map((file) => fs.realpathSync(file));
+    return process.platform === 'win32' ? self.toLowerCase() === started.toLowerCase() : self === started;
+  } catch { return false; }
+}
+if (startedDirectly()) process.exitCode = runDoctor();
