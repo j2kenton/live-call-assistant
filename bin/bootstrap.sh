@@ -5,9 +5,10 @@
 #
 # Downloads Live Call Assistant to ~/live-call-assistant (or $LCA_DIR), or updates that copy if it's
 # already there and has no local changes. Then runs a read-only check-up and, in a terminal, offers
-# to run setup. It doesn't install an assistant, change your Claude Code settings or build anything:
+# to run setup. It doesn't change your Claude Code settings, and on a computer it installs nothing:
 # the check-up says what's missing and how to add it. In Termux only, it installs git and Node.js
-# with pkg when they're missing. Safe to run again.
+# with pkg when they're missing and, in a terminal, offers (each time asking first) to install
+# Codex CLI from Termux's packages and to build phone call transcription. Safe to run again.
 set -euo pipefail
 
 REPO="${LCA_REPO:-https://github.com/j2kenton/live-call-assistant.git}"
@@ -16,6 +17,9 @@ TERMUX=""
 case "${PREFIX:-}" in *com.termux*) TERMUX=1 ;; esac
 
 say() { printf '%s\n' "$*"; }
+interactive() { [ -t 0 ] && [ -t 1 ]; }
+# Ask a question; an empty answer takes the default (yes or no).
+ask() { printf '%s ' "$2"; read -r answer || answer="n"; case "${answer:-$1}" in [yY]*) return 0 ;; *) return 1 ;; esac; }
 stop() { printf 'Live Call Assistant: %s\n' "$*" >&2; exit 1; }
 
 if [ -n "$TERMUX" ]; then
@@ -55,17 +59,46 @@ say ""
 status=0
 node bin/doctor.mjs || status=$?
 
-if [ -t 0 ] && [ -t 1 ] && [ "$status" -eq 0 ] && ! node -e '
+# In Termux, the check-up fails only when there's no assistant (Node.js was checked above).
+if [ -n "$TERMUX" ] && [ "$status" -eq 1 ] && interactive; then
+  say ""
+  say "No assistant yet. Codex CLI is in Termux's packages and signs in with a ChatGPT account."
+  if ask y "Install Codex now? [Y/n]"; then
+    if pkg install -y codex; then
+      if ask y "Sign in to Codex now? [Y/n]"; then
+        codex login --device-auth || say "Sign-in didn't finish. Run codex login --device-auth later."
+      fi
+    else
+      say "Codex didn't install. See docs/phone.md for other assistants."
+    fi
+    say ""
+    status=0
+    node bin/doctor.mjs || status=$?
+  fi
+fi
+
+if interactive && [ "$status" -eq 0 ] && ! node -e '
   const fs = require("fs"), path = require("path"), os = require("os");
   const dir = process.env.LCA_DATA_DIR || path.join(os.homedir(), ".live-call-assistant");
   try { process.exit(JSON.parse(fs.readFileSync(path.join(dir, "config.json"), "utf8")).launcher ? 0 : 1); } catch { process.exit(1); }'; then
   say ""
-  printf 'Run setup now? [Y/n] '
-  read -r answer || answer="n"
-  case "$answer" in [nN]*) ;; *) node bin/call.mjs setup ;; esac
+  if ask y "Run setup now? [Y/n]"; then node bin/call.mjs setup; fi
+fi
+
+built=1
+if [ -n "$TERMUX" ]; then
+  node --input-type=module -e 'import("./bin/phone-env.mjs").then((m) => process.exit(m.transcriptionBuilt() ? 0 : 1))' || built=""
+  if [ -z "$built" ] && [ "$status" -eq 0 ] && interactive; then
+    say ""
+    say "Phone call transcription isn't built yet. It takes several minutes and about 1 GB, and only real calls need it."
+    say "Before building it, you can try Call Coach without a call: npm run call -- --mode swap"
+    if ask n "Build it now? [y/N]"; then
+      if bash bin/setup-phone.sh; then built=1; else say "The build stopped. Run bash bin/setup-phone.sh again: finished steps are skipped."; fi
+    fi
+  fi
 fi
 
 say ""
 say "Live Call Assistant is in $DIR. Run commands from there, for example: cd \"$DIR\" && npm run call"
-[ -n "$TERMUX" ] && say "For recorded phone calls, also run: bash bin/setup-phone.sh (see docs/phone.md)"
+[ -z "$built" ] && say "To coach recorded phone calls, also run: bash bin/setup-phone.sh (see docs/phone.md)"
 exit "$status"

@@ -15,6 +15,8 @@ const meetings = path.join(root, 'meetings');
 const bareEnv = {
   ...process.env, LCA_DATA_DIR: data, CLAUDE_CONFIG_DIR: claudeDir, LCA_SOURCE: 'wispr',
   LCA_WISPR_DIR: path.join(root, 'no-meetings'), PATH: path.join(root, 'empty-bin'),
+  // Not on a phone, even when the tests run in Termux or in Ubuntu under Termux.
+  PREFIX: '', LCA_TEST_TERMUX_HOME: path.join(root, 'no-termux'),
 };
 for (const name of ['LCA_CLAUDE_BIN', 'LCA_CODEX_BIN', 'LCA_AGY_BIN']) delete bareEnv[name];
 
@@ -80,6 +82,81 @@ try {
   console.log('ok - check-up sees the Claude Code hook and skills, also as live-call doctor');
   passed += 1;
 
+  // On a phone, in native Termux: nothing for transcription yet, and no assistant.
+  const phoneHome = path.join(root, 'phone-home');
+  fs.mkdirSync(phoneHome);
+  const termuxData = path.join(root, 'termux-data');
+  const termuxEnv = { ...bareEnv, HOME: phoneHome, PREFIX: '/data/data/com.termux/files/usr', LCA_DATA_DIR: termuxData };
+  delete termuxEnv.LCA_SOURCE;
+  const bareTermux = doctor(termuxEnv);
+  assert.equal(bareTermux.code, 1, bareTermux.output);
+  assert.match(bareTermux.output, /System: Android \(Termux\)/);
+  assert.match(bareTermux.output, /Codex CLI not found \(pkg install codex/);
+  assert.match(bareTermux.output, /Termux can't read the phone's storage yet\. Run termux-setup-storage/);
+  assert.match(bareTermux.output, /Phone transcription isn't built yet \(missing ffmpeg, whisper\.cpp, a Whisper model\)/);
+  assert.match(bareTermux.output, /run pkg install ffmpeg, then node bin\/phone\.mjs probe/);
+  assert.match(bareTermux.output, /Transcript source is Wispr Flow\. bash bin\/setup-phone\.sh switches it/);
+  assert.doesNotMatch(bareTermux.output, /Wispr Flow meetings folder/);
+  assert.match(bareTermux.output, /Next: Install Codex: pkg install codex/);
+
+  // Then Codex and a saved setup, before transcription is built: try it without a call first.
+  fs.mkdirSync(termuxData);
+  fs.writeFileSync(path.join(termuxData, 'config.json'), JSON.stringify({ launcher: { provider: 'codex', skill: 'call-coach', mode: 'light' } }));
+  const startSmall = doctor({ ...termuxEnv, LCA_CODEX_BIN: fakeCli });
+  assert.equal(startSmall.code, 0, startSmall.output);
+  assert.match(startSmall.output, /Next: Try it without a call: npm run call -- --mode swap\. To coach real calls, run bash bin\/setup-phone\.sh/);
+
+  // Everything built, with a stand-in ffmpeg, whisper-cli and model, and source set to the phone.
+  const tools = path.join(root, 'phone-tools');
+  fs.mkdirSync(tools);
+  fs.writeFileSync(path.join(tools, 'ffmpeg'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  fs.mkdirSync(path.join(phoneHome, 'whisper.cpp', 'build', 'bin'), { recursive: true });
+  fs.writeFileSync(path.join(phoneHome, 'whisper.cpp', 'build', 'bin', 'whisper-cli'), '', { mode: 0o755 });
+  fs.mkdirSync(path.join(phoneHome, 'whisper.cpp', 'models'));
+  fs.writeFileSync(path.join(phoneHome, 'whisper.cpp', 'models', 'ggml-small.bin'), '');
+  const recordings = path.join(root, 'recordings');
+  fs.mkdirSync(recordings);
+  fs.writeFileSync(path.join(termuxData, 'config.json'), JSON.stringify({
+    source: 'phone', recordingsDir: recordings, launcher: { provider: 'codex', skill: 'call-coach', mode: 'light' },
+  }));
+  if (process.platform !== 'win32') {
+    const built = doctor({ ...termuxEnv, LCA_CODEX_BIN: fakeCli, PATH: tools });
+    assert.equal(built.code, 0, built.output);
+    assert.match(built.output, /ok\s+Call recordings folder: /);
+    assert.match(built.output, /ok\s+Transcription: whisper\.cpp with ggml-small\.bin/);
+    assert.match(built.output, /Phone listener is not running/);
+    assert.match(built.output, /Next: Try it without a call: npm run call -- --mode swap\. For a live mock, make a recorded phone call and run npm run call\./);
+  }
+  console.log('ok - check-up in Termux, before and after phone transcription is built');
+  passed += 1;
+
+  // Ubuntu under Termux: it has to share Termux's data folder to see the transcripts.
+  const fakeTermuxHome = path.join(root, 'termux-home');
+  fs.mkdirSync(path.join(fakeTermuxHome, '.live-call-assistant'), { recursive: true });
+  fs.writeFileSync(path.join(fakeTermuxHome, '.live-call-assistant', 'config.json'), JSON.stringify({ source: 'phone' }));
+  const ubuntuHome = path.join(root, 'ubuntu-home');
+  fs.mkdirSync(ubuntuHome);
+  const ubuntuEnv = { ...bareEnv, HOME: ubuntuHome, LCA_TEST_TERMUX_HOME: fakeTermuxHome, LCA_CODEX_BIN: fakeCli };
+  delete ubuntuEnv.LCA_DATA_DIR;
+  delete ubuntuEnv.LCA_SOURCE;
+  if (process.platform === 'linux') {
+    const apart = doctor(ubuntuEnv);
+    assert.match(apart.output, /System: Android \(Ubuntu under Termux\)/);
+    assert.match(apart.output, /need\s+This Ubuntu has its own data folder/);
+    assert.match(apart.output, new RegExp(`ln -s ${fakeTermuxHome}/\\.live-call-assistant ~/\\.live-call-assistant`));
+    assert.match(apart.output, /Next: Link this Ubuntu to Termux's data folder/);
+    assert.doesNotMatch(apart.output, /Transcript source is not the phone/);
+    fs.symlinkSync(path.join(fakeTermuxHome, '.live-call-assistant'), path.join(ubuntuHome, '.live-call-assistant'));
+    const linked = doctor(ubuntuEnv);
+    assert.match(linked.output, /ok\s+Shares Termux's data folder/);
+    assert.doesNotMatch(linked.output, /Transcript source is not the phone/);
+    assert.doesNotMatch(linked.output, /Wispr Flow meetings folder/);
+    console.log('ok - check-up in Ubuntu under Termux sees whether it shares Termux\'s data folder');
+    passed += 1;
+  } else {
+    console.log('skip - Ubuntu under Termux check-up (Linux only)');
+  }
+
   // The one-line installer, against a copy of this checkout instead of GitHub.
   const git = spawnSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
   const bash = spawnSync('bash', ['--version'], { encoding: 'utf8' });
@@ -117,6 +194,53 @@ try {
     assert.deepEqual(fs.readdirSync(occupied), []);
     console.log('ok - bootstrap.sh downloads, updates, keeps local changes and leaves other folders alone');
     passed += 1;
+
+    // In Termux, without a terminal: no questions and nothing installed, only the next step.
+    const stubs = path.join(root, 'stubs');
+    fs.mkdirSync(stubs);
+    const pkgLog = path.join(root, 'pkg.log');
+    // A stand-in for Termux's pkg: logs its arguments, and "installs" codex as a script that does nothing.
+    fs.writeFileSync(path.join(stubs, 'pkg'), `#!/bin/sh\nprintf '%s\\n' "$*" >> '${pkgLog}'\ncase "$*" in *codex*) printf '#!/bin/sh\\nexit 0\\n' > '${stubs}/codex'; chmod +x '${stubs}/codex' ;; esac\n`, { mode: 0o755 });
+    const termuxBoot = { ...bootEnv, PREFIX: '/data/data/com.termux/files/usr', LCA_DIR: path.join(home, 'phone-copy'), LCA_DATA_DIR: path.join(root, 'boot-data') };
+    delete termuxBoot.LCA_CODEX_BIN;
+    const quiet = spawnSync('bash', [path.join(ROOT, 'bin', 'bootstrap.sh')], { env: { ...termuxBoot, PATH: `${stubs}${path.delimiter}${process.env.PATH}` }, encoding: 'utf8', input: '', timeout: 60_000 });
+    assert.match(quiet.stdout, /Android \(Termux\)/, quiet.stdout + quiet.stderr);
+    assert.match(quiet.stdout, /To coach recorded phone calls, also run: bash bin\/setup-phone\.sh/);
+    assert.doesNotMatch(quiet.stdout, /Install Codex now|Build it now/);
+    assert.equal(fs.existsSync(pkgLog), false, 'pkg must not run when git and Node.js are there');
+    console.log('ok - bootstrap.sh in Termux without a terminal asks nothing and installs nothing');
+    passed += 1;
+
+    // In Termux, in a terminal, with no assistant: offers Codex, then setup, then the transcription build.
+    const script = spawnSync('script', ['--version'], { encoding: 'utf8' });
+    if (process.platform !== 'linux' || script.status !== 0) {
+      console.log('skip - bootstrap.sh questions in Termux (needs Linux script)');
+    } else {
+      // Only the tools the installer needs, so no real assistant CLI is found.
+      for (const tool of ['git', 'chmod']) {
+        const found = spawnSync('sh', ['-c', `command -v ${tool}`], { encoding: 'utf8' }).stdout.trim();
+        fs.symlinkSync(found, path.join(stubs, tool));
+      }
+      fs.symlinkSync(process.execPath, path.join(stubs, 'node'));
+      const bashPath = spawnSync('sh', ['-c', 'command -v bash'], { encoding: 'utf8' }).stdout.trim();
+      const scriptPath = spawnSync('sh', ['-c', 'command -v script'], { encoding: 'utf8' }).stdout.trim();
+      const asked = spawnSync(scriptPath, ['-qec', `${bashPath} ${path.join(ROOT, 'bin', 'bootstrap.sh')}`, '/dev/null'], {
+        env: { ...termuxBoot, LCA_DIR: path.join(home, 'phone-copy-2'), PATH: stubs, SHELL: bashPath },
+        input: 'y\nn\nn\nn\n', encoding: 'utf8', timeout: 60_000,
+      });
+      const out = asked.stdout;
+      assert.match(out, /No assistant yet\. Codex CLI is in Termux's packages/, out);
+      assert.match(fs.readFileSync(pkgLog, 'utf8'), /^install -y codex$/m);
+      assert.match(out, /Sign in to Codex now\?/);
+      assert.match(out, /ok\s+Codex CLI/);
+      assert.match(out, /Run setup now\?/);
+      assert.match(out, /Phone call transcription isn't built yet/);
+      assert.match(out, /Build it now\? \[y\/N\]/);
+      assert.match(out, /To coach recorded phone calls, also run: bash bin\/setup-phone\.sh/);
+      assert.equal(asked.status, 0, out);
+      console.log('ok - bootstrap.sh in Termux asks before installing Codex and before building transcription');
+      passed += 1;
+    }
   }
   console.log(`${passed} install tests passed`);
 } finally {

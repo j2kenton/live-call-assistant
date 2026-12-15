@@ -4,6 +4,45 @@ Live Call Assistant can coach you on **recorded Android phone calls** using Clau
 
 It only works for **phone calls** that your phone records: not WhatsApp, Zoom or other app calls, which the phone's recorder doesn't record.
 
+## Quick start
+
+Start small: get Call Coach's practice modes working on the phone first, then build the transcription for real calls.
+
+1. **Turn on automatic call recording** and make one short call (see [step 1](#1-turn-on-automatic-call-recording)).
+2. **Install [Termux](https://termux.dev/)** from [F-Droid](https://f-droid.org/packages/com.termux/) or [GitHub](https://github.com/termux/termux-app/releases), not Google Play.
+3. **In Termux, run the one-line install:**
+
+   ```sh
+   bash -c "$(curl -fsSL https://raw.githubusercontent.com/j2kenton/live-call-assistant/main/bin/bootstrap.sh)"
+   ```
+
+   It installs git and Node.js if they're missing and downloads this project to `~/live-call-assistant`. Then, asking before each step, it offers to install Codex CLI from Termux's packages and sign you in, to run setup, and to build the transcription. You can say no to the build for now.
+4. **Try it without a call:** `cd ~/live-call-assistant && npm run call -- --mode swap` (or `--mode practice`). This needs no recording and no transcription.
+5. **Check that your phone allows live transcription,** before the long build: `pkg install ffmpeg`, then `node bin/phone.mjs probe`, and make a short call (see [Does your phone allow live?](#use-it)).
+6. **Build the transcription:** `bash bin/setup-phone.sh` (several minutes, about 1 GB).
+7. **Coach a real call:** run `npm run call` and make the call with recording on. Keep Termux on screen.
+
+Run `npm run doctor` at any time to see what's in place on the phone and what to do next. If a step fails, see [Troubleshooting](troubleshooting.md#android-phone-termux).
+
+### What it costs
+
+| | Cost |
+| :-- | :-- |
+| Termux, whisper.cpp, the Whisper model | Free |
+| Codex CLI (the easiest assistant on a phone) | Signs in with a ChatGPT account. OpenAI [lists Codex on ChatGPT plans, Free included](https://help.openai.com/articles/11369540) |
+| Claude Code or Antigravity CLI, in Ubuntu under Termux | Claude Code needs a paid Claude plan or Anthropic API billing. Antigravity has a [free plan for individuals](https://antigravity.google/pricing) with a weekly limit |
+
+Check the current plans before you start. There are no API keys to paste in: each assistant uses its own sign-in.
+
+### What stays on the phone and what doesn't
+
+| Data | Where it goes |
+| :-- | :-- |
+| Call recordings (audio) | Stay on the phone. whisper.cpp turns them into text there |
+| Transcripts, settings, your coaching profile | Stay on the phone, in `~/.live-call-assistant/` |
+| Recent transcript lines during a session, and a longer stretch for the debrief | Sent to your assistant's provider: OpenAI, Anthropic or Google |
+| Excerpts of your profile and notes, when relevant, and what you type | Sent to your assistant's provider |
+
 ## How it works
 
 1. Your phone records every call to an audio file (on Samsung phones: `Recordings/Call`).
@@ -21,7 +60,7 @@ The phone's recorder writes the audio as the call goes, but only writes the file
 
 No root and no ADB (USB or wireless debugging) needed.
 
-## Set up
+## Set up step by step
 
 ### 1. Turn on automatic call recording
 
@@ -36,7 +75,7 @@ cd live-call-assistant
 bash bin/setup-phone.sh
 ```
 
-If you used the [one-line install](../README.md#install-in-one-line), the first three lines are done: run `bash bin/setup-phone.sh` in `~/live-call-assistant`.
+If you used the [one-line install](#quick-start), the first three lines are done, and it may have built this already: run `bash bin/setup-phone.sh` in `~/live-call-assistant`. It skips steps that are finished.
 
 This installs ffmpeg, builds whisper.cpp in `~/whisper.cpp` (a few minutes), downloads a Whisper model, asks for storage access the first time, and sets `"source": "phone"` in `~/.live-call-assistant/config.json`. It ends by running `node bin/phone.mjs check`, which should say "All set".
 
@@ -101,7 +140,7 @@ cd /data/data/com.termux/files/home/live-call-assistant
 npm run setup
 ```
 
-Select **Antigravity** and **Coaching**. Keep the two bind options when reopening Ubuntu. Keeping both directories at the same paths lets the two shells share setup and private reference files stored there. Bind any reference folder stored elsewhere at its original path. If sign-in reports a keyring problem, follow [Google’s Linux keyring instructions](https://antigravity.google/docs/cli/troubleshooting).
+Select **Antigravity** and **Coaching**. `npm run doctor` inside Ubuntu tells you whether it shares Termux's data folder. Keep the two bind options when reopening Ubuntu. Keeping both directories at the same paths lets the two shells share setup and private reference files stored there. Bind any reference folder stored elsewhere at its original path. If sign-in reports a keyring problem, follow [Google’s Linux keyring instructions](https://antigravity.google/docs/cli/troubleshooting).
 
 #### Optional Claude Code slash commands
 
@@ -129,7 +168,7 @@ You'll want headphones or the speakerphone, so you can read the screen while you
 
 **After the call**, the transcript stays in `~/.live-call-assistant/phone-calls/<call>/live.ndjson`. You can ask Claude Code about it ("summarise my last call", "what did I promise to send?"); `node bin/transcript.mjs 3600` prints the last hour of the latest call. To transcribe an older recording, run `node bin/phone.mjs transcribe "<path to the recording>"`.
 
-**Does your phone allow live?** Run `node bin/phone.mjs probe` (no Whisper needed) and make a short call. It logs the recording appearing and growing, and how many seconds of it can be read so far. If nothing shows up until you hang up, your phone keeps the recording hidden during the call, and you'll get transcripts after each call instead.
+**Does your phone allow live?** Run `node bin/phone.mjs probe` (it needs ffmpeg, not Whisper: `pkg install ffmpeg`) and make a short call. It logs the recording appearing and growing, and how many seconds of it can be read so far. If nothing shows up until you hang up, your phone keeps the recording hidden during the call, and you'll get transcripts after each call instead.
 
 **Trying it without a call:** `node bin/phone.mjs simulate "<a finished recording>"` writes a copy of a recording into the recordings folder bit by bit, at the speed it was recorded, the way the phone does during a call. With the listener running, you'll see the transcript build up.
 
@@ -155,7 +194,7 @@ Claude Code needs to run on the phone, in Termux, so it can read the transcripts
   ln -s /data/data/com.termux/files/home/.live-call-assistant ~/.live-call-assistant
   ```
 
-  Run the installer (step 3) inside Ubuntu, using the Termux path to this folder (`/data/data/com.termux/files/home/live-call-assistant`), Running a skill starts the phone listener in Termux itself, not in Ubuntu, so it keeps running when you leave Ubuntu (programs started inside `proot-distro login` stop then).
+  Run the installer (step 3) inside Ubuntu, using the Termux path to this folder (`/data/data/com.termux/files/home/live-call-assistant`). `npm run doctor` inside Ubuntu tells you whether it shares Termux's data folder. Running a skill starts the phone listener in Termux itself, not in Ubuntu, so it keeps running when you leave Ubuntu (programs started inside `proot-distro login` stop then).
 
 - **Directly in Termux (untested).** Claude Code is a Node.js program, so `npm install -g @anthropic-ai/claude-code` in Termux may work, and then nothing above is needed. If it doesn't, use Ubuntu.
 

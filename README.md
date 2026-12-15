@@ -13,7 +13,7 @@ On a call, type one character and press Enter when you want help. The assistant 
 | **[Node.js](https://nodejs.org/) 18 or later** and **[git](https://git-scm.com/downloads)** | Everything | Free |
 | **One assistant CLI**, signed in: [Claude Code](https://claude.com/claude-code), [Codex CLI](docs/codex.md) or [Antigravity CLI](docs/antigravity.md) | Everything. You need one, not all three | Claude Code needs a paid Claude plan or Anthropic API billing. OpenAI [lists Codex on ChatGPT plans, Free included](https://help.openai.com/articles/11369540). Antigravity has a [free plan for individuals](https://antigravity.google/pricing) with a weekly limit. Check the current plans before you start |
 | **[Wispr Flow](https://wisprflow.ai/)** with its meeting notetaker | Live calls on a computer. Tested on Windows. Wispr's notetaker also runs on macOS, but this tool hasn't been tested there. Wispr has no Linux app | Wispr's [free plan](https://wisprflow.ai/pricing) includes the notetaker, with a weekly meeting limit |
-| **An Android phone that records calls**, with [Termux](https://termux.dev/) | Live phone calls instead of Wispr Flow. See [the phone guide](docs/phone.md) | Free |
+| **An Android phone that records calls**, with [Termux](https://termux.dev/) | Live phone calls instead of Wispr Flow. See [the phone guide's quick start](docs/phone.md#quick-start) | Free |
 
 There are no API keys to paste in: each assistant uses its own sign-in. You don't need Wispr Flow or a phone to try Call Coach's practice drills (below).
 
@@ -31,7 +31,7 @@ irm https://raw.githubusercontent.com/j2kenton/live-call-assistant/main/bin/boot
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/j2kenton/live-call-assistant/main/bin/bootstrap.sh)"
 ```
 
-The script downloads this project to `live-call-assistant` in your home folder (or updates it if it's already there and unchanged), runs a check-up and offers to run setup. It doesn't install an assistant or change your Claude Code settings. In Termux only, it installs git and Node.js if they're missing. To read it first, open [bootstrap.ps1](bin/bootstrap.ps1) or [bootstrap.sh](bin/bootstrap.sh). If you'd rather do it by hand: `git clone https://github.com/j2kenton/live-call-assistant.git`, then `npm run setup` in that folder.
+The script downloads this project to `live-call-assistant` in your home folder (or updates it if it's already there and unchanged), runs a check-up and offers to run setup. On a computer it doesn't install an assistant or change your Claude Code settings. In Termux only, it installs git and Node.js if they're missing and, asking first, offers to install Codex CLI and build the phone transcription (see [the phone guide's quick start](docs/phone.md#quick-start)). To read it first, open [bootstrap.ps1](bin/bootstrap.ps1) or [bootstrap.sh](bin/bootstrap.sh). If you'd rather do it by hand: `git clone https://github.com/j2kenton/live-call-assistant.git`, then `npm run setup` in that folder.
 
 Run `npm run doctor` at any time to see what's in place and what to do next. If a step fails, see [Troubleshooting](docs/troubleshooting.md).
 

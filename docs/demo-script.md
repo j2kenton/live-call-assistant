@@ -59,6 +59,20 @@ As the candidate, start coding talk straight away without asking about edge case
 
 **Say:** "Transcripts and settings stay on your computer. Excerpts go to the assistant you already use, under your own account. Use it for practice and mock interviews, not real ones, and tell people on the call that it's being transcribed."
 
+## Optional scene: on an Android phone (about 40 seconds)
+
+Record the phone's screen with its built-in screen recorder. Use the same made-up interviewer lines as scene 3, and call a friend's phone (not a work or real interview line). Tell them the call is recorded and transcribed.
+
+**Before you record:** stop any phone listener that's already running. In Termux, run `export LCA_DATA_DIR="$HOME/lca-demo"` so your own settings and profile stay out of the picture, then `bash bin/setup-phone.sh` and `npm run setup` in that same shell. The build is reused, so this is quick. Hide notifications, and keep the recordings folder, with its contact names, off screen.
+
+**Show:** `npm run doctor` in Termux, with the recordings folder, whisper.cpp and the model all marked ok.
+
+**Say:** "On an Android phone, the phone records the call and whisper.cpp turns it into text on the phone. No audio leaves it."
+
+**Show:** `npm run call`, choose **Coding**, start the call with recording on, and keep Termux on screen. After the first interviewer line, type `.` and press Enter to show a nudge. Hang up and scroll through the debrief.
+
+Delete `lca-demo` in Termux when you're done (`rm -r ~/lca-demo`).
+
 ## End card
 
 "Live Call Assistant, free and open source: github.com/j2kenton/live-call-assistant"

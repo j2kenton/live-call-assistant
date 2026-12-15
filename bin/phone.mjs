@@ -26,6 +26,10 @@ import path from 'node:path';
 import { PHONE_CALL_STATE_FILE, PHONE_DIR, PHONE_LANGUAGES_FILE, PHONE_LANGUAGE_FILE, PHONE_PID_FILE,
   collapseRepeats, config, phoneListenerPid, setPhoneLanguage } from './lib.mjs';
 import { audioData, boxes, isComplete, playable } from './m4a.mjs';
+import * as env from './phone-env.mjs';
+
+export { recordingsCandidates } from './phone-env.mjs';
+export { recordingsDir, whisperCli, whisperModel };
 
 const cfg = config();
 const RATE = 16000;                  // Whisper wants 16 kHz mono
@@ -37,46 +41,10 @@ const PARTIAL_OK = /\.(m4a|mp4|3gp)$/i;
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lca-phone-'));
 process.on('exit', () => fs.rmSync(tmpDir, { recursive: true, force: true }));
 
-const home = os.homedir();
-// Termux's home, also when this runs inside Ubuntu (proot-distro) on the phone, whose home is /root.
-const homes = [...new Set([home, '/data/data/com.termux/files/home'])];
-const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
-const which = (name) => (process.env.PATH || '').split(path.delimiter).map((d) => path.join(d, name)).find(exists) || null;
-
-export function recordingsCandidates() {
-  if (cfg.recordingsDir) return [cfg.recordingsDir];
-  const roots = ['/sdcard', '/storage/emulated/0', path.join(home, 'storage', 'shared'),
-    '/data/data/com.termux/files/home/storage/shared'];
-  const subs = [
-    'Recordings/Call',                        // Samsung (One UI 6 and later)
-    'Call',                                   // Samsung, older
-    'Recordings/Call recordings',
-    'MIUI/sound_recorder/call_rec',           // Xiaomi
-    'Music/Recordings/Call Recordings',       // OnePlus / Oppo / Realme
-    'Recordings/PhoneRecord',
-    'Record/Call',
-  ];
-  return roots.flatMap((r) => subs.map((s) => path.join(r, s)));
-}
-
-export const recordingsDir = () => recordingsCandidates().find(exists) || null;
-
-export function whisperCli() {
-  if (cfg.whisperCli) return cfg.whisperCli;
-  return homes.map((h) => path.join(h, 'whisper.cpp', 'build', 'bin', 'whisper-cli')).find(exists) ||
-    which('whisper-cli') || which('whisper-cpp') || null;
-}
-
-// Bigger models are better, especially for languages other than English, but slower.
-const MODEL_ORDER = ['large-v3-turbo', 'medium', 'small', 'base', 'tiny'];
-export function whisperModel() {
-  if (cfg.whisperModel) return cfg.whisperModel;
-  const dirs = homes.flatMap((h) => [path.join(h, 'whisper.cpp', 'models'), path.join(h, '.live-call-assistant', 'models')]);
-  const files = dirs.filter(exists).flatMap((d) => fs.readdirSync(d)
-    .filter((f) => /^ggml-.*\.bin$/.test(f) && !f.includes('silero')).map((f) => path.join(d, f)));
-  const rank = (f) => { const i = MODEL_ORDER.findIndex((m) => path.basename(f).includes(m)); return i < 0 ? 99 : i; };
-  return files.sort((a, b) => rank(a) - rank(b))[0] || null;
-}
+const recordingsDir = () => env.recordingsDir(cfg);
+const whisperCli = () => env.whisperCli(cfg);
+const whisperModel = () => env.whisperModel(cfg);
+const setupProblems = () => env.setupProblems(cfg);
 
 // The phone's call recordings, newest first. Android names a file that's still being written
 // ".pending-<n>-<name>" on some phones; those count too.
@@ -380,15 +348,6 @@ class Call {
 }
 
 const log = (msg) => console.log(`[${new Date().toTimeString().slice(0, 8)}] ${msg}`);
-
-function setupProblems() {
-  const problems = [];
-  if (!recordingsDir()) problems.push(`No call recordings folder found. Looked in:\n  ${recordingsCandidates().join('\n  ')}\n  Set "recordingsDir" in ~/.live-call-assistant/config.json.`);
-  if (spawnSync('ffmpeg', ['-version']).error) problems.push('ffmpeg not found. In Termux: pkg install ffmpeg');
-  if (!whisperCli()) problems.push('whisper.cpp\'s whisper-cli not found (see docs/phone.md), or set "whisperCli" in the config.');
-  if (!whisperModel()) problems.push('No Whisper model found in ~/whisper.cpp/models (see docs/phone.md), or set "whisperModel" in the config.');
-  return problems;
-}
 
 function watch() {
   const dir = recordingsDir();

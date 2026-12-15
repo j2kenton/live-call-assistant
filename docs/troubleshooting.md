@@ -33,12 +33,16 @@ Once setup is saved, `npm run call -- check` also shows whether a call's transcr
 
 ## Android phone (Termux)
 
+`npm run doctor` in Termux checks the recordings folder, storage access, ffmpeg, whisper.cpp and the model, and says what to do next.
+
+- **`curl` isn't found when you paste the one-line install.** Run `pkg install -y curl` first.
+- **`pkg install codex` finds nothing.** Run `pkg update` first. If Termux's packages still don't have it, see [Codex sign-in on headless devices](https://developers.openai.com/codex/auth#login-on-headless-devices) or use another assistant in Ubuntu ([phone guide](phone.md#3-set-up-your-assistant)).
 - **Install Termux from F-Droid or GitHub,** not Google Play, whose version is outdated.
 - **The recordings folder isn't found.** Many phones using the Google Phone app keep recordings where other apps can't read them. Samsung phones save them to `Recordings/Call`, which works. Allow storage access when Termux asks (`termux-setup-storage`).
 - **Building whisper.cpp takes several minutes** and the model needs about 1 GB of space. `bash bin/setup-phone.sh` can be run again: finished steps are skipped.
 - **Live transcription needs one earlier recorded call** on the phone. Until then, the transcript arrives when the call ends. `node bin/phone.mjs probe` shows what your phone allows.
 - **Keep Termux on screen** during the call. In the background, Android slows it down too much to keep up.
-- **Antigravity or Claude Code in Ubuntu can't see the transcripts.** Ubuntu has its own home folder. Use the `--bind` options or the link in the [phone guide](phone.md#3-set-up-your-assistant), and start the phone listener in native Termux, not in Ubuntu.
+- **Antigravity or Claude Code in Ubuntu can't see the transcripts.** Ubuntu has its own home folder. `npm run doctor` inside Ubuntu says whether it shares Termux's data folder and gives the `ln -s` command to fix it. Start the phone listener in native Termux, not in Ubuntu.
 
 ## Claude Code slash commands
 
