@@ -59,7 +59,7 @@ try {
   fs.writeFileSync(path.join(data, 'coaching-references', 'coach.md'), 'Fictional coaching profile');
   const ready = doctor(env);
   assert.equal(ready.code, 0, ready.output);
-  assert.match(ready.output, /Saved setup: Codex, call-coach, light/);
+  assert.match(ready.output, /Saved setup: Codex, Coaching, Live coaching nudges/);
   assert.match(ready.output, /Coaching profile: .*coaching-references/);
   assert.match(ready.output, /Next: Try it without a call: npm run call -- --mode swap/);
   console.log('ok - check-up with an assistant, a saved setup and a profile');

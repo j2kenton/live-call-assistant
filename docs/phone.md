@@ -36,6 +36,8 @@ cd live-call-assistant
 bash bin/setup-phone.sh
 ```
 
+If you used the [one-line install](../README.md#install-in-one-line), the first three lines are done: run `bash bin/setup-phone.sh` in `~/live-call-assistant`.
+
 This installs ffmpeg, builds whisper.cpp in `~/whisper.cpp` (a few minutes), downloads a Whisper model, asks for storage access the first time, and sets `"source": "phone"` in `~/.live-call-assistant/config.json`. It ends by running `node bin/phone.mjs check`, which should say "All set".
 
 **Choosing a model.** Transcription has to keep up with the call, so the model has to be fast enough for your phone. The default, `small`, is the one to start with. Measured on a Galaxy with a Snapdragon 8 Gen 3, with Termux on screen, transcribing 11 seconds of speech:

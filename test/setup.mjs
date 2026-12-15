@@ -63,6 +63,8 @@ try {
   assert.match(setup.output, /press Enter for Live coaching and reference lookup/);
   assert.match(setup.output, /General coaching\s+2\. Coding\s+3\. Product architecture\s+4\. Behavioral/);
   assert.match(setup.output, /Setup saved/);
+  assert.match(setup.output, /Start your Wispr Flow meeting, then run npm run call/);
+  assert.match(setup.output, /without a call first, run npm run call -- --mode swap/);
   const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
   assert.deepEqual(saved, { settleSeconds: 1, custom: 'keep me', launcher: {
     provider: 'antigravity', skill: 'call-coach', mode: 'review', referenceDir: stories,

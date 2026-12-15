@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BIN, CONFIG_FILE, DATA_DIR, HOME, config, phoneListenerPid, wisprCandidates, wisprDir } from './lib.mjs';
+import { modeNames, workflowNames } from './call-profile.mjs';
 import { providerCommand, providerNames } from './provider-command.mjs';
 
 const fwd = (p) => p.replace(/\\/g, '/');
@@ -70,7 +71,7 @@ export function runDoctor({ log = console.log } = {}) {
   const raw = readJson(CONFIG_FILE);
   if (raw.error) add('need', `${CONFIG_FILE} is not valid JSON. Fix it or move it aside.`);
   const saved = raw.value && typeof raw.value === 'object' ? raw.value.launcher : undefined;
-  if (saved?.provider && saved?.skill) add('ok', `Saved setup: ${providerNames[saved.provider] ?? saved.provider}, ${saved.skill}, ${saved.mode}`);
+  if (saved?.provider && saved?.skill) add('ok', `Saved setup: ${[providerNames[saved.provider] ?? saved.provider, workflowNames[saved.skill] ?? saved.skill, modeNames[saved.mode] ?? saved.mode].join(', ')}`);
   else add('--', 'No saved setup yet (npm run setup)');
 
   const cfg = config();
