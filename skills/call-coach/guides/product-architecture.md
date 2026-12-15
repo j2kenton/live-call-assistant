@@ -28,12 +28,14 @@ Use the longer mock to trace a second failure or explain recovery in more detail
 Use one cue at a decision point. In light mode, prompt the next reasoning step. In full mode, offer a relevant mechanism or comparison if the candidate is stuck. Save resolved or retrospective points for the debrief.
 
 - The candidate lists components before picking a flow. “Pick one user action and trace it from the screen to the source of truth.”
+- The requirements name something people can read. “What action creates or updates the data they’ll see?” For a ferry status board, trace an operator’s delay update as well as a rider reading the latest status.
 - The candidate says reads and writes need the same consistency. “Which screen can show an older view? Which action must reject a conflict?”
 - A retry is described as harmless. “What happens if the first request succeeds and its response gets lost?”
+- The candidate starts several explanations at once. “Finish the current decision and give one reason. Then tell us what you’ll cover next.”
 - Time is getting tight. “Name the biggest remaining risk and go one level deeper on it.”
 
 ## Debrief
 
-Check whether the requirements, API, state, and data flow tell the same story. Identify the trade-off the candidate defended best and one failure path worth practicing next.
+Check whether the requirements, API, state, and data flow tell the same story. Identify the trade-off the candidate defended best and one failure path worth practicing next. If AI drafted the model, API, or diagram, pick one decision and ask the candidate to explain why they would keep or change it using a requirement they stated.
 
 **Fictional practice exercise.** A neighborhood tool library lets members browse and reserve the last available copy of a tool. Explore what the browse screen can show when its data is stale and what the reservation request must guarantee when two members try at once.
