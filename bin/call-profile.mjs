@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
-import { CONFIG_FILE, DATA_DIR, HOME } from './lib.mjs';
+import { CONFIG_FILE, DATA_DIR, HOME, config } from './lib.mjs';
 import { providerCommand, providerNames } from './provider-command.mjs';
 import { referenceFiles, referencePaths } from './reference-files.mjs';
 
@@ -230,7 +230,10 @@ export async function setupProfile(previous = {}) {
       provider, skill, mode, ...(referenceDir && { referenceDir }),
       ...(coachingTopics.length && { coachingTopics }), ...(coachingTopic && { coachingTopic }),
     });
-    console.log('\nSetup saved. Start Wispr, then run npm run call from the checkout to begin your call.');
+    const start = config().source === 'phone' ? 'Run npm run call before or during a recorded phone call'
+      : 'Start your Wispr Flow meeting, then run npm run call';
+    console.log(`\nSetup saved. ${start} from the checkout to begin.`);
+    if (skill === 'call-coach') console.log('To try it without a call first, run npm run call -- --mode swap or npm run call -- --mode practice.');
     return true;
   });
 }

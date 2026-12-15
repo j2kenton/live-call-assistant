@@ -27,11 +27,17 @@ async function main() {
     console.log('node bin/call.mjs                       Start a call, or set up on first run');
     console.log('node bin/call.mjs setup                 Change the saved setup');
     console.log('node bin/call.mjs check                 Check the setup and Wispr without opening a session');
+    console.log('node bin/call.mjs doctor                Check what is installed and what to do next (no setup needed)');
     console.log('node bin/call.mjs --assistant codex     Switch assistant for this call');
     console.log('node bin/call.mjs --mode full           Switch mode for this call');
     console.log('node bin/call.mjs --mode practice       Do a short communication drill in the Coaching workflow');
     console.log('node bin/call.mjs --mode swap           Swap seats: interview an AI candidate who makes common mistakes');
     console.log('node bin/call.mjs --topic "My topic"    Choose a coaching topic (built-in, custom, or general)');
+    return;
+  }
+  if (args[0] === 'doctor') {
+    const { runDoctor } = await import('./doctor.mjs');
+    process.exitCode = runDoctor();
     return;
   }
   const setup = args[0] === 'setup';
