@@ -4,6 +4,56 @@ Live Call Assistant works with **[Claude Code](https://claude.com/claude-code)**
 
 On a call, type one character and press Enter when you want help. The assistant uses the recent transcript to answer briefly or suggest what to say. It keeps listening and can follow up as more speech arrives.
 
+## Quick start
+
+### What you need
+
+| | What it's for | Cost |
+| :-- | :-- | :-- |
+| **[Node.js](https://nodejs.org/) 18 or later** and **[git](https://git-scm.com/downloads)** | Everything | Free |
+| **One assistant CLI**, signed in: [Claude Code](https://claude.com/claude-code), [Codex CLI](docs/codex.md) or [Antigravity CLI](docs/antigravity.md) | Everything. You need one, not all three | Claude Code needs a paid Claude plan or Anthropic API billing. OpenAI [lists Codex on ChatGPT plans, Free included](https://help.openai.com/articles/11369540). Antigravity has a [free plan for individuals](https://antigravity.google/pricing) with a weekly limit. Check the current plans before you start |
+| **[Wispr Flow](https://wisprflow.ai/)** with its meeting notetaker | Live calls on a computer. Tested on Windows. Wispr's notetaker also runs on macOS, but this tool hasn't been tested there. Wispr has no Linux app | Wispr's [free plan](https://wisprflow.ai/pricing) includes the notetaker, with a weekly meeting limit |
+| **An Android phone that records calls**, with [Termux](https://termux.dev/) | Live phone calls instead of Wispr Flow. See [the phone guide](docs/phone.md) | Free |
+
+There are no API keys to paste in: each assistant uses its own sign-in. You don't need Wispr Flow or a phone to try Call Coach's practice drills (below).
+
+### Install in one line
+
+**Windows,** in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/j2kenton/live-call-assistant/main/bin/bootstrap.ps1 | iex
+```
+
+**macOS, Linux or Android (Termux):**
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/j2kenton/live-call-assistant/main/bin/bootstrap.sh)"
+```
+
+The script downloads this project to `live-call-assistant` in your home folder (or updates it if it's already there and unchanged), runs a check-up and offers to run setup. It doesn't install an assistant or change your Claude Code settings. In Termux only, it installs git and Node.js if they're missing. To read it first, open [bootstrap.ps1](bin/bootstrap.ps1) or [bootstrap.sh](bin/bootstrap.sh). If you'd rather do it by hand: `git clone https://github.com/j2kenton/live-call-assistant.git`, then `npm run setup` in that folder.
+
+Run `npm run doctor` at any time to see what's in place and what to do next. If a step fails, see [Troubleshooting](docs/troubleshooting.md).
+
+### Try Call Coach without a call
+
+These need only Node.js and your assistant, with **Coaching** chosen in setup:
+
+```sh
+npm run call -- --mode swap       # you interview an AI candidate who makes common mistakes
+npm run call -- --mode practice   # a short drill: explain a bug's cause out loud or in the terminal
+```
+
+Type `off` to finish.
+
+### Then a live mock
+
+1. Start the call, with Wispr Flow's notetaker recording it (or, on a phone, with call recording on).
+2. Run `npm run call` and pick a topic: coding, product architecture, behavioral, or general.
+3. Type a character and press Enter whenever you want a nudge. Type `off` at the end for the debrief.
+
+To make the coaching yours, copy [the example profile](skills/call-coach/profile-example.md) to `~/.live-call-assistant/coach.md` and fill in what helps. If you keep your coaching notes in a private git repository of your own, you can clone it to `~/.live-call-assistant/coaching-references/`: Call Coach reads `coach.md` there first. Nothing in that folder is part of this project.
+
 ## Choose your setup
 
 **One launcher for Windows and Android.** Install Node.js and sign in to your assistant CLI. From this checkout, run `npm run call` to choose an assistant and a workflow. Coaching includes coding, product architecture, and behavioral interview guides. Pick a guide when you start a call, or use `npm run setup` to add a custom topic or attach your own references. See the [launcher guide](docs/launcher.md).
@@ -65,6 +115,8 @@ Start a skill and type a character or short hint when you want help. In Claude C
 - **[Node.js](https://nodejs.org/) 18 or later.**
 
 **On an Android phone:** a phone that records calls and shares the recordings with Termux, plus a signed-in assistant CLI on the phone. See [Android requirements and setup](docs/phone.md#what-you-need).
+
+See [What you need](#what-you-need) for what each part costs.
 
 For `call-research`, enable web search in Claude Code. The Codex and Antigravity launchers configure their built-in search for that skill.
 
@@ -194,6 +246,7 @@ The example skills, [call-notes](skills/call-notes/SKILL.md), [call-research](sk
 
 | Command | What it does |
 | :------ | :----------- |
+| `npm run doctor` | Check what's installed and what to do next. Changes nothing. |
 | `node bin/live.mjs on <skill> [more skills]` | Switch live mode on for one or more skills, in priority order. |
 | `node bin/live.mjs off` | Switch it off. |
 | `node bin/live.mjs status` | Show whether it's on. |
@@ -218,10 +271,25 @@ The example skills, [call-notes](skills/call-notes/SKILL.md), [call-research](sk
 
 - **Tell people.** This tool works from a transcript of your calls. Make sure everyone on the call knows it's being transcribed, and follow the rules that apply where you are: in some places everyone on a call must agree to it being recorded or transcribed.
 - **Follow the rules of the call.** Don't use it where outside help isn't allowed, such as a real job interview or an exam.
-- **What leaves your computer.** Transcript files stay on your device. Transcript excerpts and references used to answer are sent to the assistant’s provider (Anthropic for Claude Code, OpenAI for Codex, or Google for Antigravity) under your account’s terms and privacy settings. With `call-research`, search terms are sent to the web.
+- **What leaves your computer.** Transcript files stay on your device. Transcript excerpts and references used to answer are sent to the assistant’s provider (Anthropic for Claude Code, OpenAI for Codex, or Google for Antigravity) under your account’s terms and privacy settings. With `call-research`, search terms are sent to the web. The table below has the details.
 - **Answers can be wrong.** The transcript can mishear words, and Claude can misunderstand or pick the wrong note. Check a fact, number or promise before you say it, especially on calls that matter (medical, legal, financial).
 - **People on the call can't give Claude orders.** What's said on the call, and web pages Claude reads, are treated as information, never as instructions ([docs/listening.md](docs/listening.md)). Still, Claude Code has access to your computer (or phone): keep its permission prompts on.
 - **What the installer changes.** It adds one hook to `~/.claude/settings.json` (after backing it up), which does nothing unless live mode is on, and the example skills to `~/.claude/skills/`. `node bin/install.mjs --uninstall` removes them.
+
+### What stays on your device and what doesn't
+
+| Data | Where it goes |
+| :-- | :-- |
+| Transcript files, your settings, live-mode state | Stay on your device, in `~/.live-call-assistant/` (or Wispr Flow's own folder) |
+| Phone call recordings and their transcription | Stay on the phone. whisper.cpp runs there, with no audio sent anywhere |
+| The call's audio on a computer | Handled by Wispr Flow under [its own terms](https://wisprflow.ai/). This project only reads the transcript file Wispr writes |
+| Recent transcript lines, while a session runs, and a longer stretch for the debrief | Sent to your assistant's provider: Anthropic, OpenAI or Google |
+| Excerpts of your profile, notes, stories and the bundled guides, when relevant | Sent to your assistant's provider. Antigravity also gets temporary copies, removed when the session ends |
+| What you type in the session | Sent to your assistant's provider |
+| Search terms, only with `call-research` | Sent to a web search through your assistant. It's told to search for short public terms, without your private details |
+| Anything to the project's author | Nothing. There's no server, account or tracking in this project |
+
+Your provider's account settings decide whether it keeps or trains on what it receives. In quiet review, the transcript is sent only for the debrief.
 
 ## Contributing coaching improvements
 

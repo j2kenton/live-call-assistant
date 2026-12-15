@@ -18,6 +18,7 @@ On Windows, start Wispr meeting transcription and wait for the first line. On An
 
 | Task | Command |
 | --- | --- |
+| Check what's installed and what to do next (no setup needed) | `npm run doctor` |
 | Change the saved setup | `npm run setup` |
 | Check the setup and transcript source | `npm run call -- check` |
 | Use Codex for one call | `npm run call -- --assistant codex` |
