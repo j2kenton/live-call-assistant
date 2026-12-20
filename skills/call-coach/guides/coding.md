@@ -2,6 +2,10 @@
 
 Use this guide for practice and mock coding interviews. Check what kind of AI help is allowed in the current phase. The interviewer may ask for an independent walkthrough, allow a side chat, or let an agent edit files. If the format changes, confirm the rules for the next phase. The candidate still owns the algorithm, code, tests, and explanation.
 
+## Choose a practice setup
+
+Match the workspace to the skill you want to practise. Ask what code and tests will already be present, then agree what the candidate should get through in the time. A single-file exercise can work well for explaining an algorithm. For practice navigating unfamiliar code and verifying changes across files, give the candidate a small runnable repo with separate modules and existing tests. For example, a fictional library importer can keep parsing, duplicate handling, and tests in separate files so the candidate has to follow one record through the code before changing it.
+
 ## Work through the problem
 
 1. **Establish the contract.** Restate the task and trace a small example. Clarify input limits, output order, duplicates, and invalid input when they affect the solution. State any assumption you need to proceed.
@@ -18,6 +22,10 @@ Use a short cue when the candidate can act on it. In light mode, prompt the next
 - An AI edit changes ordering. “Trace one input through the new code and check whether it still preserves the promised order.”
 - The candidate adds an edge case. “Show that your new test fails first, then run it with the cases that already passed.”
 - A test fails. “Find the first point where expected and actual state diverge.”
+- The candidate asks the AI to map the whole repository. “Name the failing behavior first, then point the AI at the files on that path.” In a large codebase, choosing what goes into the AI's context is part of the signal.
+- An AI edit passes the tests. “Before you trust the green run, check the diff for anything outside the request, such as a changed config value or test switch.”
+- A later stage adds very large or deeply nested input. “Would this recurse too deep or rescan the input? Which loop has to become iterative?”
+- The candidate starts tidying working code. “Ask whether to polish this or move on to the next requirement.”
 
 ## Debrief
 
