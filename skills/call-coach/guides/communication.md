@@ -33,3 +33,7 @@ These are suggestions, not rules. If communication is the part of interviews you
 - **Practice explaining out loud.** Talk through unfamiliar code to someone who doesn't code, or read a few recent pull requests from an open-source project aloud.
 - **Stub what isn't core.** Say you will come back to a helper and get the main idea working first.
 - **Ask about time at the start.** Ask how long the round is and note the start time, so you can pace each stage without asking later.
+- **Say what you'll do with new material.** When code, a spec, a test failure or AI output appears, say whether you'll walk through it or skip it, and why. Afterwards, give one sentence on what it showed and whether you agree. Silent half-reading is where interviewers most often lose track.
+- **Name the choice when you're deciding live.** If the decision is already clear, just state it. If you're still working it out, frame it: "Two options, X and Y. I'll go with X because…" Then commit to it.
+- **Answer "how exactly" plainly first.** When pushed on a mechanism or a reason, give the concrete answer in the first sentence, such as the request, the field or the step. Reasons come after. If you're unsure, add a short confidence note instead of hedging: "I think it's X, though I'd check Y."
+- **Listen for your own warning signs.** "Let me just read this to myself", listing the same options twice, the interviewer repeating a question or ending a section with nothing to say next. Each one is a cue to check in.
