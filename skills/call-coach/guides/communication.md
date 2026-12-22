@@ -27,7 +27,9 @@ These are suggestions, not rules. If communication is the part of interviews you
 
 - **Check in after a few sentences.** If one explanation has run to three to five sentences, pause at the end of the thought and ask whether the interviewer is following. It is a cue for noticing a rabbit hole, not a timer, so a short point can end sooner.
 - **Lead with complexity.** Give each candidate approach in one sentence that starts with its time and space cost, then pick one. For example: "A set of seen values is O(n) time and O(n) space."
-- **Describe before you pseudocode.** A one-sentence description of the approach is often enough. Walk through it in detail, or sketch it, only when that sentence leaves something unclear.
+- **Describe before you pseudocode.** A one-sentence description of the approach is often enough. Walk through it in detail, or sketch it, only when that sentence leaves something unclear. Keep it high level and check you're aligned, without explaining concepts the interviewer already knows.
 - **Comment as you trace.** When walking through the code with an example, write the values inline as you go, such as `// left = 2, right = 5, best = 3`, so the interviewer can follow without holding them in their head.
+- **Summarize each block in one sentence.** When reading code aloud, go line by line only where you need to, and skip the line numbers. At the end of each logical block, say what it produces rather than replaying its steps. The comment you would write above it is a good model, such as "collect the orders that are still open". For simple code, give the intent instead of restating it, and spend more words only where the code is tricky.
+- **Practice explaining out loud.** Talk through unfamiliar code to someone who doesn't code, or read a few recent pull requests from an open-source project aloud.
 - **Stub what isn't core.** Say you will come back to a helper and get the main idea working first.
 - **Ask about time at the start.** Ask how long the round is and note the start time, so you can pace each stage without asking later.
