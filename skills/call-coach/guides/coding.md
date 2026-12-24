@@ -6,6 +6,8 @@ Use this guide for practice and mock coding interviews. Check what kind of AI he
 
 Match the workspace to the skill you want to practise. Ask what code and tests will already be present, then agree what the candidate should get through in the time. A single-file exercise can work well for explaining an algorithm. For practice navigating unfamiliar code and verifying changes across files, give the candidate a small runnable repo with separate modules and existing tests. For example, a fictional library importer can keep parsing, duplicate handling, and tests in separate files so the candidate has to follow one record through the code before changing it.
 
+When an agent can edit the practice repo, consider adding an instructions file that keeps it to small steps. For example, it can propose the next step and wait, change one function at a time, and leave the choice of algorithm to the candidate. That gives the candidate short pieces to review and explain.
+
 ## Work through the problem
 
 1. **Establish the contract.** Restate the task and trace a small example. Clarify input limits, output order, duplicates, and invalid input when they affect the solution. State any assumption you need to proceed.
@@ -22,10 +24,17 @@ Use a short cue when the candidate can act on it. In light mode, prompt the next
 - An AI edit changes ordering. “Trace one input through the new code and check whether it still preserves the promised order.”
 - The candidate adds an edge case. “Show that your new test fails first, then run it with the cases that already passed.”
 - A test fails. “Find the first point where expected and actual state diverge.”
-- The candidate asks the AI to map the whole repository. “Name the failing behavior first, then point the AI at the files on that path.” In a large codebase, choosing what goes into the AI's context is part of the signal.
+- The candidate asks the AI to map the whole repository. “Name the failing behavior first, then point the AI at the files on that path.” In a large codebase, choosing what goes into the AI's context is part of the signal. If the interviewer's preference is unclear, suggest asking whether they'd like a broad read of the codebase first or a direct look at the failing part.
+- The candidate is about to read an unfamiliar component. “From its name, what could go wrong in it?” For a parking garage counter, that might be going over capacity, counting a car twice, or missing an exit.
+- The tests pass and the candidate is ready to move on. “Which rule in the brief has no test yet?”
+- The candidate reports a stage as finished. “Read the whole test output, including any time limit.”
 - An AI edit passes the tests. “Before you trust the green run, check the diff for anything outside the request, such as a changed config value or test switch.”
 - A later stage adds very large or deeply nested input. “Would this recurse too deep or rescan the input? Which loop has to become iterative?”
 - The candidate starts tidying working code. “Ask whether to polish this or move on to the next requirement.”
+- A better data structure comes to mind halfway through a fix. “Mention it, finish the main task, then come back to it if there's time.”
+- The fix is one obvious line. “Make it and run the test.” Comparing alternatives matters more where there's a real trade-off.
+- The AI's code is correct but hard to follow. “Ask for a clearer version, then check it against the rule in the brief.”
+- Time is short and a large AI change is unreviewed. “Explain its data structure and main block yourself.” Asking the AI to check its own work doesn't show that the candidate understands it.
 
 ## Debrief
 
