@@ -24,6 +24,7 @@ Use a short cue when the candidate can act on it. In light mode, prompt the next
 - An AI edit changes ordering. “Trace one input through the new code and check whether it still preserves the promised order.”
 - The candidate adds an edge case. “Show that your new test fails first, then run it with the cases that already passed.”
 - A test fails. “Find the first point where expected and actual state diverge.”
+- A test that used to pass breaks after a sound-looking fix. “Work out the expected value by hand from the brief, then decide whether the code or the test is wrong.” For example, a parking fee test may have been written to match the old rounding bug.
 - The candidate asks the AI to map the whole repository. “Name the failing behavior first, then point the AI at the files on that path.” In a large codebase, choosing what goes into the AI's context is part of the signal. If the interviewer's preference is unclear, suggest asking whether they'd like a broad read of the codebase first or a direct look at the failing part.
 - The candidate is about to read an unfamiliar component. “From its name, what could go wrong in it?” For a parking garage counter, that might be going over capacity, counting a car twice, or missing an exit.
 - The tests pass and the candidate is ready to move on. “Which rule in the brief has no test yet?”
