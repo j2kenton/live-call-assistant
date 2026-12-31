@@ -8,6 +8,10 @@ Match the workspace to the skill you want to practise. Ask what code and tests w
 
 When an agent can edit the practice repo, consider adding an instructions file that keeps it to small steps. For example, it can propose the next step and wait, change one function at a time, and leave the choice of algorithm to the candidate. That gives the candidate short pieces to review and explain.
 
+Settle the desk before the call: screen, keyboard, camera and lighting. Use the same setup for every mock, so the real round feels familiar and none of the session goes on moving equipment.
+
+If the practice tool suggests the next prompt, write your own instead. The interview tool may not offer suggestions, and choosing what to ask is part of what the candidate is showing.
+
 ## Work through the problem
 
 1. **Establish the contract.** Restate the task and trace a small example. Clarify input limits, output order, duplicates, and invalid input when they affect the solution. State any assumption you need to proceed.
@@ -24,6 +28,8 @@ Use a short cue when the candidate can act on it. In light mode, prompt the next
 - An AI edit changes ordering. “Trace one input through the new code and check whether it still preserves the promised order.”
 - The candidate adds an edge case. “Show that your new test fails first, then run it with the cases that already passed.”
 - A test fails. “Find the first point where expected and actual state diverge.”
+- The candidate has been stuck on one small question for about a minute. “Ask the AI what that value means, then carry on.” When AI is allowed, a narrow question is often quicker than tracing more code, and the candidate still explains the answer in their own words.
+- Expected and received values are getting mixed up. “Which one does the test want, and which one did the code return?”
 - A test that used to pass breaks after a sound-looking fix. “Work out the expected value by hand from the brief, then decide whether the code or the test is wrong.” For example, a parking fee test may have been written to match the old rounding bug.
 - The candidate asks the AI to map the whole repository. “Name the failing behavior first, then point the AI at the files on that path.” In a large codebase, choosing what goes into the AI's context is part of the signal. If the interviewer's preference is unclear, suggest asking whether they'd like a broad read of the codebase first or a direct look at the failing part.
 - The candidate is about to read an unfamiliar component. “From its name, what could go wrong in it?” For a parking garage counter, that might be going over capacity, counting a car twice, or missing an exit.
@@ -31,6 +37,8 @@ Use a short cue when the candidate can act on it. In light mode, prompt the next
 - The candidate reports a stage as finished. “Read the whole test output, including any time limit.”
 - An AI edit passes the tests. “Before you trust the green run, check the diff for anything outside the request, such as a changed config value or test switch.”
 - A later stage adds very large or deeply nested input. “Would this recurse too deep or rescan the input? Which loop has to become iterative?”
+- The candidate asks the AI to make buggy code easier to read. “Add ‘keep the behavior the same’, then fix the bug as a separate step.” Otherwise one edit may do both, and it's harder to say what fixed it.
+- A new rule makes it worth going back to something already visited. “What has to be part of ‘already seen’ now?” For example, a delivery van that has picked up a gate pass can use a road it had to skip before.
 - The candidate starts tidying working code. “Ask whether to polish this or move on to the next requirement.”
 - A better data structure comes to mind halfway through a fix. “Mention it, finish the main task, then come back to it if there's time.”
 - The fix is one obvious line. “Make it and run the test.” Comparing alternatives matters more where there's a real trade-off.
