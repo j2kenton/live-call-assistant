@@ -37,6 +37,7 @@ function responseFor(update, text, instructions) {
 }
 
 function checkCoachingGuide(instructions, update) {
+  assert.equal(/follow the Roast mode section only when the mode is roast/.test(instructions), instructions.includes('# Call Jokes'));
   if (instructions.includes('# Call Coach')) {
     assert.match(instructions, /already described on this call/);
     assert.match(instructions, /Flag the uncertainty for the user to verify/);
@@ -313,6 +314,34 @@ async function testCalls(provider, label) {
     assert.equal(await live.closed, 0);
     assert.match(live.output(), /Wispr call ended/);
 
+    append('roast', 'I bought a bread maker and have only ever made one loaf');
+    const roast = launch('call-jokes', 'roast');
+    await roast.waitFor(/Starting .* for call-jokes \(roast\)/);
+    roast.child.stdin.write('x\n');
+    await roast.waitFor(/"kind":"request","mode":"roast".*bread maker/);
+    roast.child.stdin.write('jokes\n');
+    await roast.waitFor(/Roast mode is off/);
+    roast.child.stdin.write('bread\n');
+    await roast.waitFor(/"kind":"request","mode":"live","hint":"bread"/);
+    roast.child.stdin.write('Roast\n');
+    await roast.waitFor(/Roast mode is on/);
+    roast.child.stdin.write('off\n');
+    assert.equal(await roast.closed, 0, roast.output());
+    assert.doesNotMatch(roast.output(), /"kind":"recap"|"hint":"(?:roast|jokes)"/i);
+    for (const args of [['call-coach', 'roast'], ['call-coach', 'call-jokes', 'roast'], ['call-negotiate', 'call-jokes', 'roast'], ['call-notes', 'roast']]) {
+      const refused = launch(...args);
+      assert.equal(await refused.closed, 1);
+      assert.match(refused.output(), /roast is for call-jokes, without call-coach or call-negotiate/);
+    }
+    const coached = launch('call-coach', 'call-jokes');
+    await coached.waitFor(/Listening\. Type a character/);
+    coached.child.stdin.write('roast\n');
+    await coached.waitFor(/it stays off with call-coach and call-negotiate/);
+    coached.child.stdin.write('x\n');
+    await coached.waitFor(/"kind":"request","mode":"light"/);
+    coached.child.stdin.write('off\n');
+    assert.equal(await coached.closed, 0, coached.output());
+
     append('review', 'Review-only words mention Synthetic Story');
     const launcherConfig = fs.readFileSync(path.join(data, 'config.json'), 'utf8');
     fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ ...JSON.parse(launcherConfig), warmUp: false }));
@@ -356,7 +385,7 @@ async function testCalls(provider, label) {
     await notesCall.waitFor(/"kind":"request".*launch window/);
     notesCall.child.stdin.write('off\n');
     assert.equal(await notesCall.closed, 0);
-    console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, swap seats, warm-up, and notes`);
+    console.log(`ok - ${label} requests, automatic follow-ups, pinned meeting, review, practice, swap seats, roast, warm-up, and notes`);
 
     fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({
       settleSeconds: 0,

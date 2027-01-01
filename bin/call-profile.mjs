@@ -13,7 +13,7 @@ export const workflowNames = {
 };
 export const modeNames = {
   review: 'Quiet review (debrief only)', light: 'Live coaching nudges', full: 'Live coaching and reference lookup',
-  live: 'Live help', prep: 'Prep', practice: 'Practice', swap: 'Swap seats',
+  live: 'Live help', prep: 'Prep', practice: 'Practice', swap: 'Swap seats', roast: 'Roast',
 };
 
 const generalTopic = Symbol('general coaching');

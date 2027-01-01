@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { clearLine, createInterface, cursorTo } from 'node:readline';
-import { selection, skills, stopRequested } from './call-skills.mjs';
+import { roastAllowed, selection, skills, stopRequested } from './call-skills.mjs';
 import { config, DATA_DIR, HOME, languageRequest, phoneCallState, phoneListenerPid, setPhoneLanguage, startPhoneListener, wisprDir } from './lib.mjs';
 import { readReferences, relevantReferences, relevantStories } from './reference-files.mjs';
 import { latestTranscript, readEntries, readReviewTranscript, recentEntries, renderEntries, transcriptFinished } from './transcript-data.mjs';
@@ -10,7 +10,7 @@ export async function launch({ name, script, Client, args = process.argv.slice(2
   if (args.includes('--help') || !args.length) {
     console.log(`Usage: node bin/${script} <skill> [mode] [more skills]\n` +
       `Skills: ${skills.join(', ')}\n` +
-      'Modes: call-coach light/full/review/practice/swap, call-negotiate prep/practice/review');
+      'Modes: call-coach light/full/review/practice/swap, call-negotiate prep/practice/review, call-jokes roast');
     return;
   }
   try { await run(selection(args, name), { name, Client, coachingTopic, terminalInput, swapRound }); } catch (error) {
@@ -213,6 +213,13 @@ async function run({ selected, mode }, { name, Client, coachingTopic, terminalIn
             mode = line.toLowerCase();
             cursor = entries.length;
             show(`Coaching mode is ${mode}.`);
+          } else if (mode !== 'review' && selected.includes('call-jokes') && /^roast$/i.test(line)) {
+            if (roastAllowed(selected)) mode = 'roast';
+            show(mode === 'roast' ? 'Roast mode is on. Type jokes for ordinary jokes.'
+              : 'Roast mode is for casual calls, so it stays off with call-coach and call-negotiate.');
+          } else if (mode === 'roast' && /^jokes$/i.test(line)) {
+            mode = 'live';
+            show('Roast mode is off. Ordinary jokes are on.');
           } else if (mode !== 'review') {
             cursor = entries.length;
             nextJoke = Date.now() + 45_000;

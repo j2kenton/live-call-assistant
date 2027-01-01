@@ -70,7 +70,7 @@ The skills share the same transcript reader. The commands below use Claude Code�
 | :---- | :------- | :----------- |
 | `/call-notes` | Your own notes | Answers questions that come up on the call from a folder of your notes: meeting prep, sales notes, interview practice with your prepared stories. Never makes things up: if it isn't in your notes, it says so. |
 | `/call-research` | The web | Looks up things that come up and nobody has written down (a company someone mentions, a term you don't know, a claim to check) and answers in a line, with its source. |
-| `/call-jokes` | Its imagination | Listens to a casual call (family, friends) and now and then suggests a funny line you could say. |
+| `/call-jokes` | Its imagination | Listens to a casual call (family, friends) and now and then suggests a funny line you could say. Add `roast` for good-natured teasing of the people on the call, yourself included. It only picks on harmless things that came up, and keeps quiet when a line could hurt. |
 | `/call-coach` | Your coaching profile | For practice and mock interviews: nudges you on process (narrate, ask, decide, check the AI's work), gives hints if you want them, then debriefs you when the call ends. Modes: `light` (nudges only, the default), `full` (hints too) and `review` (silent until the debrief). Without a call, `swap` lets you interview an AI candidate who makes the usual mistakes, then shows which ones you caught. Each session opens with a one-line warm-up joke. Tell it about yourself in [a short profile](skills/call-coach/profile-example.md). Practice only: live help in a real interview usually breaks the rules. |
 | `/call-negotiate` | Your own playbooks and plan, negotiation field guides and Chris Voss's methods | For negotiations: a salary or job offer, a raise, a contract, a price, everyday disagreements. When the other side names a number, pushes back, sets a deadline or gets tense, it suggests one move, drawing on practical field guides (salary and tech offers, principled negotiation, the research on first offers) and Chris Voss's tactical empathy (labels, mirrors, calibrated questions, accusation audits), then recaps what was agreed. Prepare with `/call-negotiate prep`, which helps you write [a one-page plan](skills/call-negotiate/prep-example.md), and rehearse with `/call-negotiate practice`, where Claude plays the other side and explains [the psychology behind each move](skills/call-negotiate/theory.md). The methods are in [the playbook](skills/call-negotiate/playbook.md) and [shared field guides](skills/call-negotiate/resources/); your own playbooks, kept privately in `~/.live-call-assistant/negotiate/`, take precedence. |
 
@@ -99,6 +99,14 @@ What `/call-jokes` suggested, unprompted, about 45 seconds later:
 > 💬 "So now *I'm* the one crossing the road to get to the chicken. The chickens must be loving this."
 
 ![The call's live captions about the chicken shops, then /call-jokes in Claude Code suggesting the line above](docs/images/call-jokes-example.png)
+
+**With `/call-jokes roast`,** the lines tease the people on the call instead. A made-up example:
+
+> **Sam:** I've only been to the gym once this year, but I did buy the good water bottle.
+
+> 🔥 To Sam: "That's the most expensive glass of water you've ever had."
+
+Use it with people who enjoy being teased. It stays off sensitive subjects, holds back when someone sounds upset, and leaves children out of it. It can still misjudge a moment, so you decide what to say out loud. Type `jokes` to go back to ordinary jokes.
 
 ## How it works
 
