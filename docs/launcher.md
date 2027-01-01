@@ -23,6 +23,7 @@ On Windows, start Wispr meeting transcription and wait for the first line. On An
 | Check the setup and transcript source | `npm run call -- check` |
 | Use Codex for one call | `npm run call -- --assistant codex` |
 | Use live coaching and reference lookup for one mock | `npm run call -- --mode full` |
+| Good-natured teasing for one call (Jokes workflow) | `npm run call -- --mode roast` |
 | Start with a coaching topic | `npm run call -- --topic "Product architecture"` |
 
 The assistant options are `claude`, `codex`, and `antigravity`. To start from any folder with a shorter command, run `npm install --global --install-links .` once in this checkout. Then start with `live-call` and change your settings with `live-call setup`. Rerun the install command to refresh your installed copy after an update.
@@ -40,6 +41,12 @@ Read the snippet and explain your diagnosis aloud or in the terminal. Give the h
 Run `npm run call -- --mode swap` to play the interviewer. Add `--topic Coding`, `--topic architecture` (or `"Product architecture"`), or `--topic Behavioral` to choose the round, or pick it when asked. You can also run `/call-coach swap` in Claude Code.
 
 You get a fictional question to ask and a short list of what a strong answer covers. The AI candidate then makes a few common mistakes, such as coding before asking about edge cases or giving a result with no number. If your coaching profile lists past feedback, at least one of the mistakes comes from it. Interview as you normally would. Type `debrief` to see each planted mistake, whether you caught it, and how to avoid it in your own interviews. Type `off` to finish.
+
+## Roast mode
+
+With **Jokes** selected as your workflow, run `npm run call -- --mode roast` for lines that tease the people on the call, kindly. With another workflow saved, start it directly with `node bin/claude.mjs call-jokes roast` (or `codex.mjs`, `antigravity.mjs`). It's for one call at a time and isn't saved in setup. During a jokes session, type `roast` to switch it on and `jokes` to go back.
+
+It's for friends and family, so it doesn't run with Coaching or Negotiation. See [what it will and won't joke about](../skills/call-jokes/SKILL.md#roast-mode).
 
 ## Warm-up
 

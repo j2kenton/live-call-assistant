@@ -32,6 +32,7 @@ async function main() {
     console.log('node bin/call.mjs --mode full           Switch mode for this call');
     console.log('node bin/call.mjs --mode practice       Do a short communication drill in the Coaching workflow');
     console.log('node bin/call.mjs --mode swap           Swap seats: interview an AI candidate who makes common mistakes');
+    console.log('node bin/call.mjs --mode roast          Good-natured teasing in the Jokes workflow, for casual calls');
     console.log('node bin/call.mjs --topic "My topic"    Choose a coaching topic (built-in, custom, or general)');
     return;
   }
